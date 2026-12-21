@@ -1,5 +1,5 @@
 <title>ИгроЛавка</title>
-<meta name="claude:search" content="Торговая площадка для игровых товаров и услуг на русском языке: аккаунты, скины и предметы, внутриигровая валюта, буст и ключи. Можно искать и фильтровать лоты, открывать профили продавцов, класть товары в корзину, оформлять демо-заказ с подтверждением получения и выставлять свой лот. Похожа на биржи игровых товаров вроде FunPay. Есть вход и регистрация через Яндекс и VK: здесь это имитация, а с подключённым сервером работает настоящий OAuth. Данные вымышленные, оплата не проводится.">
+<meta name="claude:search" content="Торговая площадка для игровых товаров и услуг на русском языке: аккаунты, скины и предметы, внутриигровая валюта, буст и ключи. Можно искать и фильтровать лоты, открывать профили продавцов, класть товары в корзину, оформлять демо-заказ с подтверждением получения и выставлять свой лот. Похожа на биржи игровых товаров вроде FunPay. Есть вход и регистрация через Яндекс, VK и Telegram: здесь это имитация, а с подключённым сервером работает настоящий OAuth. Данные вымышленные, оплата не проводится.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap">
 <style>
@@ -161,6 +161,7 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
 .sso .pm{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:#fff;font-weight:700;font-size:12px}
 .sso .pm.ya{background:#cf3a32}
 .sso .pm.vk{background:#2f6fd8}
+.sso .pm.tg{background:#2b97d3}
 .demo{border:1px dashed var(--line);border-radius:10px;padding:12px;background:var(--bg);margin:0 0 12px}
 .demo .field{margin:10px 0}
 .why{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-size:14px}
@@ -201,7 +202,7 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
 </header>
 
 <main class="wrap">
-  <p class="notice"><b>Учебный прототип.</b> Лоты, продавцы и отзывы вымышленные, оплата не проводится. Зато работают поиск, фильтры, профили, корзина, заказ с подтверждением получения, размещение своего лота и вход через Яндекс или VK (здесь в виде имитации).</p>
+  <p class="notice"><b>Учебный прототип.</b> Лоты, продавцы и отзывы вымышленные, оплата не проводится. Зато работают поиск, фильтры, профили, корзина, заказ с подтверждением получения, размещение своего лота и вход через Яндекс, VK или Telegram (здесь в виде имитации).</p>
 
   <div class="page">
     <nav class="rail" aria-label="Игры">
@@ -271,10 +272,11 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
   <div class="dlg-h"><h2 id="authT">Вход и регистрация</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
   <div class="dlg-b">
     <p class="why" id="authWhy" hidden></p>
-    <p style="margin:0">Пароль придумывать не нужно. Аккаунт на ИгроЛавке создаётся при первом входе через Яндекс или VK.</p>
+    <p style="margin:0">Пароль придумывать не нужно. Аккаунт на ИгроЛавке создаётся при первом входе через Яндекс, VK или Telegram.</p>
     <div class="sso">
       <button class="btn" data-sso="yandex"><span class="pm ya" aria-hidden="true">Я</span>Войти через Яндекс</button>
       <button class="btn" data-sso="vk"><span class="pm vk" aria-hidden="true">VK</span>Войти через VK</button>
+      <button class="btn" data-sso="telegram"><span class="pm tg" aria-hidden="true">TG</span>Войти через Telegram</button>
     </div>
     <div class="demo" id="demoBox" hidden>
       <b id="demoT"></b>
@@ -284,7 +286,7 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
         <button class="btn primary small" type="submit">Продолжить</button>
       </form>
     </div>
-    <p class="fine" style="margin:0">Мы запрашиваем только имя профиля. Пароль от Яндекса или VK остаётся у них.</p>
+    <p class="fine" style="margin:0">Мы запрашиваем только имя профиля. Пароли и коды входа остаются у Яндекса, VK и Telegram.</p>
   </div>
 </dialog>
 <dialog id="meDlg" aria-labelledby="meT"></dialog>
@@ -558,7 +560,7 @@ $('#fSort').addEventListener('change',e=>{S.sort=e.target.value;renderLots()});
 
 /* sign-in: server mode when /api/me answers with JSON, otherwise a demo that never leaves this page */
 let USER=null,SERVER=false,afterAuth=null,demoProv=null;
-const PROV={yandex:'Яндекс',vk:'VK'};
+const PROV={yandex:'Яндекс',vk:'VK',telegram:'Telegram'};
 const UKEY=KEY+'-user';
 try{USER=JSON.parse(localStorage.getItem(UKEY)||'null')}catch(e){}
 function applyUser(){

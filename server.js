@@ -21,6 +21,8 @@ const {
   VK_AUTHORIZE_URL = 'https://id.vk.ru/authorize',
   VK_TOKEN_URL = 'https://id.vk.ru/oauth2/auth',
   VK_USERINFO_URL = 'https://id.vk.ru/oauth2/user_info',
+  TELEGRAM_CLIENT_ID,
+  TELEGRAM_CLIENT_SECRET,
 } = process.env;
 
 if (!SESSION_SECRET || SESSION_SECRET.length < 16) {
@@ -30,10 +32,10 @@ if (!SESSION_SECRET || SESSION_SECRET.length < 16) {
 
 /* ---------- HTTP-помощник ---------- */
 
-async function postForm(url, params) {
+async function postForm(url, params, extraHeaders = {}) {
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', ...extraHeaders },
     body: new URLSearchParams(params),
   });
   const text = await res.text();
@@ -43,6 +45,50 @@ async function postForm(url, params) {
     throw new Error(`${url} -> ${res.status} ${data.error || ''} ${data.error_description || ''}`.trim());
   }
   return data;
+}
+
+/* ---------- Проверка id_token от Telegram ---------- */
+
+const TG_ISSUER = 'https://oauth.telegram.org';
+let jwksCache = { keys: [], at: 0 };
+
+async function getJwks(force) {
+  if (!force && jwksCache.keys.length && Date.now() - jwksCache.at < 3600 * 1000) return jwksCache.keys;
+  const res = await fetch(`${TG_ISSUER}/.well-known/jwks.json`, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`jwks -> ${res.status}`);
+  const data = await res.json();
+  jwksCache = { keys: data.keys || [], at: Date.now() };
+  return jwksCache.keys;
+}
+
+const fromB64Url = (s) => Buffer.from(s, 'base64url');
+
+// Проверяет подпись, издателя, адресата и срок действия. Возвращает данные пользователя из токена.
+async function verifyTelegramIdToken(idToken) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3) throw new Error('id_token: неверный формат');
+  const header = JSON.parse(fromB64Url(parts[0]).toString('utf8'));
+  const claims = JSON.parse(fromB64Url(parts[1]).toString('utf8'));
+  const signed = Buffer.from(`${parts[0]}.${parts[1]}`);
+  const sig = fromB64Url(parts[2]);
+
+  let jwk = (await getJwks(false)).find((k) => k.kid === header.kid);
+  if (!jwk) jwk = (await getJwks(true)).find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error('id_token: ключ подписи не найден');
+
+  const key = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  let ok;
+  if (header.alg === 'RS256') ok = crypto.verify('sha256', signed, key, sig);
+  else if (header.alg === 'ES256') ok = crypto.verify('sha256', signed, { key, dsaEncoding: 'ieee-p1363' }, sig);
+  else if (header.alg === 'EdDSA') ok = crypto.verify(null, signed, key, sig);
+  else throw new Error(`id_token: алгоритм ${header.alg} не поддерживается`);
+  if (!ok) throw new Error('id_token: подпись не сходится');
+
+  const aud = (Array.isArray(claims.aud) ? claims.aud : [claims.aud]).map(String);
+  if (claims.iss !== TG_ISSUER) throw new Error('id_token: неверный издатель');
+  if (!aud.includes(String(TELEGRAM_CLIENT_ID))) throw new Error('id_token: токен выдан для другого приложения');
+  if (!claims.exp || claims.exp * 1000 < Date.now()) throw new Error('id_token: срок действия истёк');
+  return claims;
 }
 
 /* ---------- Провайдеры ---------- */
@@ -101,6 +147,31 @@ const providers = {
       if (!pid) throw new Error('VK ID не вернул идентификатор пользователя');
       const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || `VK ${pid}`;
       return { pid, name };
+    },
+  },
+
+  telegram: {
+    label: 'Telegram',
+    enabled: Boolean(TELEGRAM_CLIENT_ID && TELEGRAM_CLIENT_SECRET),
+    authorizeUrl: `${TG_ISSUER}/auth`,
+    pkce: true,
+    authorizeParams: () => ({ client_id: TELEGRAM_CLIENT_ID, scope: 'openid profile' }),
+    // Вместо access_token возвращаем id_token: профиль берётся из него
+    async exchange({ code, redirectUri, verifier }) {
+      const basic = Buffer.from(`${TELEGRAM_CLIENT_ID}:${TELEGRAM_CLIENT_SECRET}`).toString('base64');
+      const data = await postForm(`${TG_ISSUER}/token`, {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+        client_id: TELEGRAM_CLIENT_ID,
+        code_verifier: verifier,
+      }, { Authorization: `Basic ${basic}` });
+      return data.id_token;
+    },
+    async profile(idToken) {
+      const c = await verifyTelegramIdToken(idToken);
+      const pid = String(c.id || c.sub);
+      return { pid, name: c.name || c.preferred_username || `Telegram ${pid}` };
     },
   },
 };
