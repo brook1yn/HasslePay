@@ -240,9 +240,109 @@ const html = '<!doctype html>\n<html lang="ru">\n<meta charset="utf-8">\n'
 app.get('/', (req, res) => res.type('html').send(html));
 
 // Кто сейчас вошёл. Страница вызывает это при загрузке и понимает, что работает сервер.
+const PAYMENTS = ['off', 'live'].includes(process.env.PAYMENTS) ? process.env.PAYMENTS : 'demo'; // demo | live | off
+const METHODS=['Банковская карта','СБП','ЮMoney'];
+const ICON_DIR = path.join(__dirname, 'public', 'icons');
+const AVA_DIR = path.join(DATA_DIR, 'avatars');
+const WALLETS_FILE = path.join(DATA_DIR, 'wallets.json');
+const needUser = (req, res, next) => {
+  const su = req.session && req.session.user;
+  if (!su) return res.status(401).json({ error: 'Войдите в аккаунт' });
+  const e = userEntry(su.id);
+  if (e && e.u.banned) return res.status(403).json({ error: 'Аккаунт заблокирован' });
+  next();
+};
+
+function listIcons() {
+  const out = {};
+  try { for (const f of fs.readdirSync(ICON_DIR)) { const m = /^([a-z0-9]+)\.(png|webp|jpg|svg)$/.exec(f); if (m) out[m[1]] = `/icons/${f}`; } } catch { /* папки нет */ }
+  return out;
+}
+app.use('/icons', express.static(ICON_DIR, { maxAge: '1h', index: false }));
+app.use('/avatars', express.static(AVA_DIR, { maxAge: '1d', index: false }));
+
+// Кто сейчас вошёл. Страница вызывает это при загрузке и понимает, что работает сервер.
 app.get('/api/me', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ user: (req.session && req.session.user) || null });
+  const su = req.session && req.session.user;
+  let user = null;
+  if (su) {
+    const r = Object.values(loadUsers()).find((u) => u.id === su.id);
+    user = { ...su, avatar: r && r.avatar ? `/avatars/${r.avatar}?v=${r.avatarAt}` : null };
+    if (r && r.banned) { req.session = null; user = null; }
+  }
+  res.json({ user, icons: listIcons(), payments: PAYMENTS, admin: Boolean(user) && isAdmin(req) });
+});
+
+/* ---------- Аватарки ---------- */
+function sniff(b) {
+  if (b.length < 12) return null;
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return null;
+}
+function setAvatar(id, file) {
+  const us = loadUsers();
+  const k = Object.keys(us).find((x) => us[x].id === id);
+  if (!k) return null;
+  if (us[k].avatar) fs.rmSync(path.join(AVA_DIR, us[k].avatar), { force: true });
+  if (file) { us[k].avatar = file; us[k].avatarAt = Date.now(); } else { delete us[k].avatar; delete us[k].avatarAt; }
+  fs.writeFileSync(USERS_FILE, JSON.stringify(us, null, 2));
+  return us[k];
+}
+app.post('/api/avatar', needUser, express.raw({ type: 'image/*', limit: '1mb' }), (req, res) => {
+  const ext = Buffer.isBuffer(req.body) && sniff(req.body);
+  if (!ext) return res.status(400).json({ error: 'Нужен файл JPEG, PNG или WebP до 1 МБ' });
+  fs.mkdirSync(AVA_DIR, { recursive: true });
+  const file = `${req.session.user.id}-${Date.now()}.${ext}`;
+  fs.writeFileSync(path.join(AVA_DIR, file), req.body);
+  const u = setAvatar(req.session.user.id, file);
+  res.json({ avatar: `/avatars/${file}?v=${u.avatarAt}` });
+});
+app.delete('/api/avatar', needUser, (req, res) => { setAvatar(req.session.user.id, null); res.status(204).end(); });
+
+/* ---------- Баланс: пополнение, вывод, оплата ---------- */
+
+function applyW(w,op,b){
+  const amt=Math.floor(Number(b.amount));
+  if(!(amt>0))return 'Введите сумму';
+  const at=new Date().toISOString();
+  if(op==='deposit'){
+    if(PAYMENTS!=='demo')return 'Приём платежей пока не подключён';
+    if(amt<10||amt>100000)return 'Сумма от 10 до 100 000 ₽';
+    if(!METHODS.includes(b.method))return 'Выберите способ';
+    w.balance+=amt;w.tx.unshift({t:'deposit',amt,m:b.method,at,s:'Зачислено'});
+  }else if(op==='withdraw'){
+    if(PAYMENTS!=='demo')return 'Вывод средств пока не подключён';
+    if(!METHODS.includes(b.method))return 'Выберите способ';
+    if(amt<100)return 'Минимум для вывода 100 ₽';
+    if(amt>w.balance)return 'Недостаточно средств';
+    const d=String(b.details||'').replace(/\s/g,'');
+    if(d.length<5||d.length>30)return 'Проверьте реквизиты';
+    w.balance-=amt;w.tx.unshift({t:'withdraw',amt,m:b.method,mask:'…'+d.slice(-4),at,s:'Заявка создана'});
+  }else if(op==='pay'){
+    if(amt>w.balance)return 'Недостаточно средств на балансе';
+    w.balance-=amt;w.tx.unshift({t:'pay',amt,m:'Заказ №'+(Number(b.order)||0),at,s:'Оплачено'});
+  }else return 'Неизвестная операция';
+  w.tx=w.tx.slice(0,100);return null;
+}
+
+function loadWallets() { try { return JSON.parse(fs.readFileSync(WALLETS_FILE, 'utf8')); } catch { return {}; } }
+app.get('/api/wallet', needUser, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(loadWallets()[req.session.user.id] || { balance: 0, tx: [] });
+});
+app.post('/api/wallet/:op', needUser, express.json({ limit: '2kb' }), (req, res) => {
+  const all = loadWallets();
+  const id = req.session.user.id;
+  const w = all[id] || { balance: 0, tx: [] };
+  const err = applyW(w, req.params.op, req.body || {});
+  if (err) return res.status(400).json({ error: err });
+  all[id] = w;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(WALLETS_FILE, JSON.stringify(all, null, 2));
+  res.json(w);
 });
 
 // Шаг 1: отправляем пользователя на страницу согласия провайдера
@@ -298,6 +398,7 @@ app.get('/auth/:provider/callback', async (req, res) => {
     if (!token) throw new Error('провайдер не вернул токен');
     const prof = await p.profile(token);
     const { user } = upsertUser(name, prof.pid, prof.name);
+    if (user.banned) return fail('banned');
     req.session.user = { id: user.id, provider: name, name: user.name };
     res.redirect('/');
   } catch (err) {
@@ -310,6 +411,216 @@ app.post('/auth/logout', (req, res) => {
   req.session = null;
   res.status(204).end();
 });
+
+/* ---------- Postback: платёжная система сообщает результат оплаты ---------- */
+// Адрес для настроек провайдера: BASE_URL/payment/postback (включается PAYMENTS=live и PAYMENT_SECRET в .env)
+const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
+const loadPayments = () => { try { return JSON.parse(fs.readFileSync(PAYMENTS_FILE, 'utf8')); } catch { return {}; } };
+const savePayments = (p) => { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(p, null, 2)); };
+
+// Шаг 1: сайт создаёт ожидающий платёж. paymentId нужно передать провайдеру (metadata / InvId / order_id).
+app.post('/api/payments', needUser, express.json({ limit: '2kb' }), (req, res) => {
+  if (PAYMENTS !== 'live') return res.status(400).json({ error: 'Приём платежей не включён' });
+  const amount = Math.floor(Number((req.body || {}).amount));
+  if (!(amount >= 10 && amount <= 100000)) return res.status(400).json({ error: 'Сумма от 10 до 100 000 ₽' });
+  const all = loadPayments();
+  const id = crypto.randomUUID();
+  all[id] = { id, userId: req.session.user.id, amount, status: 'pending', createdAt: new Date().toISOString() };
+  savePayments(all);
+  // TODO провайдера: создать платёж у него с этим id и вернуть клиенту ссылку на оплату (confirmation_url).
+  res.json({ paymentId: id });
+});
+
+// Шаг 2: провайдер вызывает этот адрес сам (сервер к серверу). Тело JSON: { payment_id, status: "success"|"fail", amount }.
+// Подпись: заголовок X-Signature = HMAC-SHA256(тело, PAYMENT_SECRET) в hex. У каждого провайдера своя схема проверки, подгоните её (см. README).
+app.post('/payment/postback', express.raw({ type: '*/*', limit: '10kb' }), (req, res) => {
+  const secret = process.env.PAYMENT_SECRET;
+  if (PAYMENTS !== 'live' || !secret) return res.status(503).end();
+  const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const want = crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  if (!safeEqual(String(req.get('x-signature') || '').toLowerCase(), want)) return res.status(403).end();
+  let d;
+  try { d = JSON.parse(raw.toString('utf8')); } catch { return res.status(400).end(); }
+  const all = loadPayments();
+  const pay = all[String(d.payment_id)];
+  if (!pay) return res.status(404).end();
+  if (pay.status !== 'pending') return res.status(200).type('text').send('OK'); // повтор уведомления: второй раз не зачисляем
+  const at = new Date().toISOString();
+  if (d.status === 'success') {
+    if (Math.floor(Number(d.amount)) !== pay.amount) {
+      pay.status = 'mismatch'; pay.finishedAt = at; savePayments(all);
+      console.warn('[postback] сумма не совпала', pay.id);
+      return res.status(409).end();
+    }
+    pay.status = 'paid'; pay.finishedAt = at;
+    savePayments(all); // сначала фиксируем статус, чтобы повтор не зачислил дважды
+    const ws = loadWallets();
+    const w = ws[pay.userId] || { balance: 0, tx: [] };
+    w.balance += pay.amount;
+    w.tx.unshift({ t: 'deposit', amt: pay.amount, m: 'СБП', at, s: 'Зачислено' });
+    w.tx = w.tx.slice(0, 100);
+    ws[pay.userId] = w;
+    fs.writeFileSync(WALLETS_FILE, JSON.stringify(ws, null, 2));
+  } else {
+    pay.status = 'failed'; pay.finishedAt = at; savePayments(all);
+  }
+  res.status(200).type('text').send('OK');
+});
+
+/* ---------- Поддержка и админка ---------- */
+// ADMINS в .env: ключи вида provider:providerId (как в data/users.json) или id пользователя, через запятую
+const ADMINS = (process.env.ADMINS || '').split(',').map((x) => x.trim()).filter(Boolean);
+const TICKETS_FILE = path.join(DATA_DIR, 'tickets.json');
+const loadTickets = () => { try { return JSON.parse(fs.readFileSync(TICKETS_FILE, 'utf8')); } catch { return {}; } };
+const saveTickets = (t) => { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(TICKETS_FILE, JSON.stringify(t, null, 2)); };
+function userEntry(id) {
+  const us = loadUsers();
+  const k = Object.keys(us).find((x) => us[x].id === id);
+  return k ? { key: k, u: us[k] } : null;
+}
+const isAdminEntry = (e) => Boolean(e) && (ADMINS.includes(e.key) || ADMINS.includes(e.u.id));
+const isAdmin = (req) => { const su = req.session && req.session.user; return Boolean(su) && isAdminEntry(userEntry(su.id)); };
+const needAdmin = (req, res, next) => (isAdmin(req) ? next() : res.status(403).json({ error: 'Нет доступа' }));
+const jsonBody = express.json({ limit: '8kb' });
+const cleanText = (v, n) => String(v || '').trim().slice(0, n);
+
+// Пользователь: свои обращения
+app.get('/api/support', needUser, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(Object.values(loadTickets()).filter((t) => t.userId === req.session.user.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+});
+app.post('/api/support', needUser, jsonBody, (req, res) => {
+  const subject = cleanText((req.body || {}).subject, 100);
+  const text = cleanText((req.body || {}).text, 2000);
+  if (!subject || !text) return res.status(400).json({ error: 'Заполните тему и сообщение' });
+  const all = loadTickets();
+  const uid = req.session.user.id;
+  if (Object.values(all).filter((t) => t.userId === uid && t.status === 'open').length >= 5) {
+    return res.status(429).json({ error: 'Слишком много открытых обращений. Дождитесь ответа по текущим.' });
+  }
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  all[id] = { id, userId: uid, userName: req.session.user.name, subject, status: 'open', createdAt: now, updatedAt: now, msgs: [{ from: 'user', text, at: now }] };
+  saveTickets(all);
+  res.json(all[id]);
+});
+app.post('/api/support/:id', needUser, jsonBody, (req, res) => {
+  const all = loadTickets();
+  const t = Object.hasOwn(all, req.params.id) ? all[req.params.id] : null;
+  if (!t || t.userId !== req.session.user.id) return res.status(404).json({ error: 'Обращение не найдено' });
+  const text = cleanText((req.body || {}).text, 2000);
+  if (!text) return res.status(400).json({ error: 'Введите сообщение' });
+  if (t.msgs.length >= 200) return res.status(429).json({ error: 'В обращении слишком много сообщений. Создайте новое.' });
+  t.msgs.push({ from: 'user', text, at: new Date().toISOString() });
+  t.status = 'open';
+  t.updatedAt = t.msgs[t.msgs.length - 1].at;
+  saveTickets(all);
+  res.json(t);
+});
+
+// Админка
+const adminHtml = fs.readFileSync(path.join(__dirname, 'admin.html'), 'utf8');
+app.get('/admin', (req, res) => {
+  if (!isAdmin(req)) return res.status(403).type('text').send('Нет доступа. Войдите на сайт под аккаунтом администратора.');
+  res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'" });
+  res.type('html').send(adminHtml);
+});
+app.get('/api/admin/overview', needUser, needAdmin, (req, res) => {
+  const us = Object.values(loadUsers()), pays = Object.values(loadPayments()), ws = Object.values(loadWallets());
+  const paid = pays.filter((p) => p.status === 'paid');
+  res.json({
+    users: us.length, banned: us.filter((u) => u.banned).length,
+    openTickets: Object.values(loadTickets()).filter((t) => t.status === 'open').length,
+    paidCount: paid.length, paidSum: paid.reduce((a, p) => a + p.amount, 0),
+    pending: pays.filter((p) => p.status === 'pending').length, walletTotal: ws.reduce((a, w) => a + w.balance, 0),
+  });
+});
+app.get('/api/admin/tickets', needUser, needAdmin, (req, res) => {
+  const rank = (t) => (t.status === 'open' ? 0 : 1);
+  res.json(Object.values(loadTickets()).sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 300));
+});
+app.post('/api/admin/tickets/:id', needUser, needAdmin, jsonBody, (req, res) => {
+  const all = loadTickets();
+  const t = Object.hasOwn(all, req.params.id) ? all[req.params.id] : null;
+  if (!t) return res.status(404).json({ error: 'Обращение не найдено' });
+  const b = req.body || {};
+  const text = cleanText(b.text, 2000);
+  const now = new Date().toISOString();
+  if (text) t.msgs.push({ from: 'admin', text, at: now });
+  if (typeof b.close === 'boolean') t.status = b.close ? 'closed' : 'open';
+  else if (text) t.status = 'open';
+  t.updatedAt = now;
+  saveTickets(all);
+  res.json(t);
+});
+app.get('/api/admin/users', needUser, needAdmin, (req, res) => {
+  const ws = loadWallets();
+  res.json(Object.entries(loadUsers()).map(([key, u]) => ({
+    id: u.id, name: u.name, provider: u.provider, createdAt: u.createdAt, lastLoginAt: u.lastLoginAt,
+    banned: Boolean(u.banned), admin: isAdminEntry({ key, u }), balance: (ws[u.id] || {}).balance || 0,
+  })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 500));
+});
+app.post('/api/admin/users/:id/ban', needUser, needAdmin, jsonBody, (req, res) => {
+  const us = loadUsers();
+  const k = Object.keys(us).find((x) => us[x].id === req.params.id);
+  if (!k) return res.status(404).json({ error: 'Пользователь не найден' });
+  if (isAdminEntry({ key: k, u: us[k] })) return res.status(400).json({ error: 'Администратора заблокировать нельзя' });
+  if ((req.body || {}).banned) us[k].banned = true; else delete us[k].banned;
+  fs.writeFileSync(USERS_FILE, JSON.stringify(us, null, 2));
+  res.json({ ok: true });
+});
+app.get('/api/admin/payments', needUser, needAdmin, (req, res) => {
+  res.json(Object.values(loadPayments()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 200));
+});
+
+/* ---------- Подтверждение домена для платёжной системы ---------- */
+// Файлы shop-verification-XXXX.txt из папки public/verify отдаются из корня сайта: https://ваш-домен/shop-verification-XXXX.txt
+const VERIFY_DIR = path.join(__dirname, 'public', 'verify');
+app.get(/^\/(shop-verification-[A-Za-z0-9]+\.txt)$/, (req, res) => {
+  fs.readFile(path.join(VERIFY_DIR, req.params[0]), 'utf8', (err, text) => {
+    if (err) return res.status(404).type('text').send('Not found');
+    res.type('text/plain').send(text);
+  });
+});
+
+/* ---------- Страницы результата оплаты ---------- */
+// Адреса для настроек платёжной системы: успех BASE_URL/payment/success, ошибка BASE_URL/payment/fail
+const FAIL_REASONS = {
+  cancel: ['Вы отменили оплату', 'Деньги не списаны. Можно вернуться и попробовать снова.'],
+  declined: ['Банк отклонил платёж', 'Проверьте остаток и лимиты по карте или попробуйте другой способ, например СБП.'],
+  expired: ['Время на оплату вышло', 'Счёт действует ограниченное время. Создайте новый платёж.'],
+  error: ['Платёж не прошёл', 'Что-то пошло не так на стороне платёжной системы. Деньги не списаны, а если списались, вернутся банком.'],
+};
+function resultPage(ok, reasonKey) {
+  const [title, text] = ok
+    ? ['Платёж принят', 'Деньги зачисляются после подтверждения банка, обычно это занимает до пары минут. Баланс обновится сам.']
+    : (FAIL_REASONS[reasonKey] || FAIL_REASONS.error);
+  const color = ok ? '#17804a' : '#c0392b';
+  const icon = ok ? '✓' : '✕';
+  return '<!doctype html><html lang="ru"><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+    + `<title>${title}: ИгроЛавка</title>`
+    + '<style>:root{color-scheme:light dark;--bg:#f1f4f8;--s:#fff;--ink:#142030;--mut:#5a6a7d;--line:#dce3ec;--acc:#2457f5}'
+    + '@media(prefers-color-scheme:dark){:root{--bg:#0d131b;--s:#151d28;--ink:#e7edf5;--mut:#93a3b6;--line:#253142;--acc:#7394ff}}'
+    + 'body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
+    + '.c{max-width:420px;width:100%;background:var(--s);border:1px solid var(--line);border-radius:14px;padding:28px 24px;text-align:center}'
+    + `.i{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;background:${color};color:#fff;font-size:32px;font-weight:700}`
+    + 'h1{font-size:22px;margin:0 0 8px}p{color:var(--mut);margin:0 0 16px}'
+    + '.b{font-size:26px;font-weight:700;margin:0 0 16px}'
+    + '.btn{display:inline-block;padding:11px 18px;border-radius:8px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;margin:4px}'
+    + '.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}</style>'
+    + `<main class="c" role="status"><div class="i" aria-hidden="true">${icon}</div><h1>${title}</h1><p>${text}</p>`
+    + (ok ? '<div class="b" id="bal" hidden></div>' : '')
+    + (ok ? '<a class="btn" href="/">Вернуться на сайт</a>'
+          : '<a class="btn" href="/#fin">Попробовать снова</a><a class="btn g" href="/">На главную</a>')
+    + '</main>'
+    + (ok ? '<script>(function(){var n=0;function go(){fetch("/api/wallet",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null}).then(function(w){'
+      + 'if(w){var b=document.getElementById("bal");b.hidden=false;b.textContent="Баланс: "+new Intl.NumberFormat("ru-RU").format(w.balance)+"\u00a0₽"}'
+      + 'if(++n<6)setTimeout(go,4000)}).catch(function(){})}go()})()</script>' : '')
+    + '</html>';
+}
+app.get('/payment/success', (req, res) => { res.set('Cache-Control', 'no-store').type('html').send(resultPage(true)); });
+app.get('/payment/fail', (req, res) => { res.set('Cache-Control', 'no-store').type('html').send(resultPage(false, String(req.query.reason || ''))); });
 
 app.listen(Number(PORT), () => {
   const on = Object.entries(providers).filter(([, p]) => p.enabled).map(([, p]) => p.label);

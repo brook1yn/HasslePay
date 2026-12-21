@@ -186,6 +186,31 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
   .row2{grid-template-columns:1fr}
   .btn .lbl{display:none}
 }
+
+/* avatars, game icons, seller page, finance */
+.ava img,.mono img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.mono.has{background:var(--chip)}
+.msg{padding:8px 10px;border-radius:10px;background:var(--bg);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.adm{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.msg small{display:block;color:var(--muted)}
+a.btn{text-decoration:none;color:inherit}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
+.hero .ban{height:96px;background:linear-gradient(120deg,hsl(var(--h) 55% 38%),hsl(calc(var(--h) + 50) 60% 50%))}
+.hero .in{padding:0 20px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:-34px}
+.hero .ava{width:92px;height:92px;font-size:36px;border:4px solid var(--surface)}
+.hero .ava .dot{width:16px;height:16px}
+.hero h1{margin:0;font-family:var(--font-display);font-size:22px;letter-spacing:-.02em}
+.hero .about{margin:12px 20px 0;overflow-wrap:anywhere}
+.hero .stats{grid-template-columns:repeat(4,1fr);margin:14px 20px 18px}
+.dist{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:13px;margin:10px 0}
+.dist i{display:block;height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
+.dist i b{display:block;height:100%;background:var(--star)}
+.balbox{background:var(--bg);border-radius:10px;padding:14px;margin-bottom:12px}
+.balbox b{display:block;font-size:28px;font-family:var(--font-display)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.tx{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tx .plus{color:var(--good)}
+@media (max-width:560px){.hero .stats{grid-template-columns:repeat(2,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
@@ -195,14 +220,17 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
     <div class="search"><input id="q" type="search" placeholder="Поиск: игра, предмет, аккаунт, услуга" aria-label="Поиск по лотам"></div>
     <div class="sp" style="display:flex;gap:8px">
       <button class="btn" id="authBtn" data-act="auth">Войти</button>
+      <a class="btn" id="adminLink" href="/admin" hidden>Админка</a>
+      <button class="btn" data-act="help">Помощь</button>
+      <button class="btn" data-act="fin" aria-label="Финансы: баланс, пополнение, вывод"><span class="num" id="bal">Финансы</span></button>
       <button class="btn" data-act="sell"><span aria-hidden="true">＋</span><span class="lbl">Продать</span></button>
       <button class="btn primary" data-act="cart" aria-label="Корзина и заказы"><span class="lbl">Корзина</span><span aria-hidden="true" class="lbl2"></span><span class="badge num" id="cartBadge" hidden>0</span></button>
     </div>
   </div>
 </header>
 
-<main class="wrap">
-  <p class="notice"><b>Учебный прототип.</b> Лоты, продавцы и отзывы вымышленные, оплата не проводится. Зато работают поиск, фильтры, профили, корзина, заказ с подтверждением получения, размещение своего лота и вход через Яндекс, VK или Telegram (здесь в виде имитации).</p>
+<main class="wrap" id="shop">
+  <p class="notice"><b>Учебный прототип.</b> Лоты, продавцы и отзывы вымышленные, настоящие деньги не списываются. Работают поиск, фильтры, личные страницы продавцов с отзывами, баланс (пополнение и вывод в демо-режиме), заказ с подтверждением получения, размещение своего лота и вход через Яндекс, VK или Telegram (здесь в виде имитации).</p>
 
   <div class="page">
     <nav class="rail" aria-label="Игры">
@@ -231,6 +259,7 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
     </section>
   </div>
 </main>
+<main class="wrap" id="spage" hidden></main>
 
 <dialog id="sellerDlg" aria-labelledby="sellerT"></dialog>
 
@@ -291,6 +320,23 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
 </dialog>
 <dialog id="meDlg" aria-labelledby="meT"></dialog>
 
+<dialog id="finDlg" class="drawer" aria-labelledby="finT">
+  <div class="dlg-h"><h2 id="finT">Финансы</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <div class="dlg-b" id="finBody"></div>
+</dialog>
+<dialog id="helpDlg" class="drawer" aria-labelledby="helpT">
+  <div class="dlg-h"><h2 id="helpT">Поддержка</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <div class="dlg-b" id="helpBody"></div>
+</dialog>
+<dialog id="revDlg" aria-labelledby="revT">
+  <div class="dlg-h"><h2 id="revT">Отзыв о продавце</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <form class="dlg-b" id="revForm">
+    <div class="field"><label for="rStars">Оценка</label><select id="rStars"><option value="5">5, отлично</option><option value="4">4, хорошо</option><option value="3">3, нормально</option><option value="2">2, плохо</option><option value="1">1, ужасно</option></select></div>
+    <div class="field"><label for="rText">Комментарий</label><textarea id="rText" maxlength="300" placeholder="Как прошла сделка"></textarea></div>
+    <button class="btn primary" type="submit">Отправить</button>
+  </form>
+</dialog>
+<input type="file" id="avaIn" accept="image/png,image/jpeg,image/webp" hidden>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -321,6 +367,8 @@ const SELLERS=[
  ['Granite',2017],['PixelMonk',2023],['Keyhole',2019],['СергейБуст',2020],['Орбита',2021],
  ['Mr.Ember',2018],['Котлета',2022],['Zhenya_Pro',2019],['Lumen',2023]
 ].map((s,i)=>{const r=rng(i*977+13);return{id:i,name:s[0],since:s[1],rating:+(4.3+r()*0.7).toFixed(1),reviews:Math.round(40+r()*1900),online:r()>0.42,deals:Math.round(120+r()*5200),h:Math.round(r()*360)}});
+const BUYERS=['Alex_77','Иван','Dasha','kirill_k','Nikita','Marina','Fedor','Anya'];
+const BIOS=['Торгую с 2019 года, отвечаю в течение 10 минут.','Только проверенные лоты. Если что-то не работает, верну деньги.','Автовыдача круглосуточно, вручную отвечаю с 10 до 23 по Москве.','Занимаюсь бустом и аккаунтами. Работаю без программ и читов.'];
 const ME={id:-1,name:'Вы',since:2026,rating:5.0,reviews:0,online:true,deals:0,h:215};
 const REVIEWS=['Всё передали за пять минут, спасибо.','Продавец ответил сразу, сделка прошла без проблем.','Товар как в описании, рекомендую.','Немного задержал выдачу, но всё честно.','Уже третий раз беру здесь, стабильно хорошо.','Помог разобраться с активацией, отдельное спасибо.','Быстро и вежливо.','Цена ниже, чем у других, и всё работает.'];
 
@@ -374,12 +422,43 @@ let LOTS=[];let nid=1;
 })();
 
 /* state */
+const HELP={view:'list',id:null};let TK=[];
+const SP={id:0,tab:'lots',edit:false},FIN={tab:'deposit'};
+let ICONS={},PAYMODE='demo',W={balance:0,tx:[]},REV=null;
+const PAYMENTS='demo';
+const METHODS=['Банковская карта','СБП','ЮMoney'];
+function applyW(w,op,b){
+  const amt=Math.floor(Number(b.amount));
+  if(!(amt>0))return 'Введите сумму';
+  const at=new Date().toISOString();
+  if(op==='deposit'){
+    if(PAYMENTS!=='demo')return 'Приём платежей пока не подключён';
+    if(amt<10||amt>100000)return 'Сумма от 10 до 100 000 ₽';
+    if(!METHODS.includes(b.method))return 'Выберите способ';
+    w.balance+=amt;w.tx.unshift({t:'deposit',amt,m:b.method,at,s:'Зачислено'});
+  }else if(op==='withdraw'){
+    if(PAYMENTS!=='demo')return 'Вывод средств пока не подключён';
+    if(!METHODS.includes(b.method))return 'Выберите способ';
+    if(amt<100)return 'Минимум для вывода 100 ₽';
+    if(amt>w.balance)return 'Недостаточно средств';
+    const d=String(b.details||'').replace(/\s/g,'');
+    if(d.length<5||d.length>30)return 'Проверьте реквизиты';
+    w.balance-=amt;w.tx.unshift({t:'withdraw',amt,m:b.method,mask:'…'+d.slice(-4),at,s:'Заявка создана'});
+  }else if(op==='pay'){
+    if(amt>w.balance)return 'Недостаточно средств на балансе';
+    w.balance-=amt;w.tx.unshift({t:'pay',amt,m:'Заказ №'+(Number(b.order)||0),at,s:'Оплачено'});
+  }else return 'Неизвестная операция';
+  w.tx=w.tx.slice(0,100);return null;
+}
+
+const avInner=s=>s.avatar?`<img src="${esc(s.avatar)}" alt="">`:esc(s.name[0].toUpperCase());
+const monoHTML=g=>ICONS[g.id]?`<span class="mono has" style="--h:${g.h}"><img src="${esc(ICONS[g.id])}" alt="" loading="lazy"></span>`:`<span class="mono" style="--h:${g.h}">${g.m}</span>`;
 const S={game:'all',cat:'all',q:'',online:false,auto:false,max:'',sort:'price-asc',limit:24};
-let cart={},orders=[],mine=[];
+let cart={},orders=[],mine=[],reviews={},bio='';
 const KEY='igrolavka-v1';
-try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');cart=d.cart||{};orders=d.orders||[];mine=d.mine||[];
+try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');cart=d.cart||{};orders=d.orders||[];mine=d.mine||[];reviews=d.reviews||{};bio=d.bio||'';
   for(const m of mine){m.id=nid++;LOTS.push(m)}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({cart,orders,mine:mine.map(({id,...r})=>r)}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({cart,orders,reviews,bio,mine:mine.map(({id,...r})=>r)}))}catch(e){}}
 const seller=id=>id===-1?ME:SELLERS[id];
 const game=id=>GAMES.find(g=>g.id===id);
 const cat=id=>CATS.find(c=>c.id===id);
@@ -391,7 +470,7 @@ function renderGames(){
  const all=LOTS.length;
  let h=`<li><button class="game" data-game="all" aria-pressed="${S.game==='all'}"><span class="mono" style="--h:215">★</span>Все игры<span class="cnt num">${all}</span></button></li>`;
  for(const g of GAMES){const c=LOTS.filter(l=>l.game===g.id).length;
-  h+=`<li><button class="game" data-game="${g.id}" aria-pressed="${S.game===g.id}"><span class="mono" style="--h:${g.h}">${g.m}</span>${esc(g.name)}<span class="cnt num">${c}</span></button></li>`}
+  h+=`<li><button class="game" data-game="${g.id}" aria-pressed="${S.game===g.id}">${monoHTML(g)}${esc(g.name)}<span class="cnt num">${c}</span></button></li>`}
  $('#games').innerHTML=h;
 }
 function renderCats(){
@@ -418,7 +497,7 @@ function lotHTML(l){
  const s=seller(l.seller),g=game(l.game);
  return `<article class="lot">
   <button class="seller" data-seller="${s.id}" aria-label="Профиль продавца ${esc(s.name)}">
-   <span class="ava" style="--h:${s.h}">${esc(s.name[0].toUpperCase())}<span class="dot${s.online?' on':''}"></span></span>
+   <span class="ava" style="--h:${s.h}">${avInner(s)}<span class="dot${s.online?' on':''}"></span></span>
    <span style="min-width:0"><b>${esc(s.name)}</b><small><span class="star">★</span> <span class="num">${s.rating.toFixed(1)}</span> · <span class="num">${s.reviews}</span> ${plural(s.reviews,['отзыв','отзыва','отзывов'])}</small></span>
   </button>
   <div class="body">
@@ -442,28 +521,43 @@ function renderLots(){
 }
 function refresh(){renderGames();renderCats();renderLots()}
 
-/* seller profile */
-function openSeller(id){
- const s=seller(id);const r=rng(s.id*31+7);
- const mineLots=LOTS.filter(l=>l.seller===s.id);
- const revs=s.id===-1?[]:Array.from({length:3},(_,i)=>({t:REVIEWS[Math.floor(r()*REVIEWS.length)],d:Math.round(1+r()*40)+' дн. назад',st:r()>.2?5:4}));
- $('#sellerDlg').innerHTML=`
-  <div class="dlg-h"><h2 id="sellerT">Продавец</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
-  <div class="dlg-b">
-   <div class="prof"><span class="ava" style="--h:${s.h}">${esc(s.name[0].toUpperCase())}<span class="dot${s.online?' on':''}"></span></span>
-    <div><b style="font-size:18px">${esc(s.name)}</b><div class="fine">${s.online?'Сейчас онлайн':'Был недавно'} · на площадке с ${s.since}</div></div></div>
-   <div class="stats">
-    <div><b class="num"><span class="star">★</span> ${s.rating.toFixed(1)}</b><span>рейтинг</span></div>
-    <div><b class="num">${s.deals}</b><span>сделок</span></div>
-    <div><b class="num">${mineLots.length}</b><span>${plural(mineLots.length,['лот','лота','лотов'])} сейчас</span></div>
-   </div>
-   <div class="sec">Лоты продавца</div>
-   ${mineLots.length?mineLots.slice(0,5).map(l=>`<div class="ci"><div><div class="t">${esc(l.title)}</div><div class="s">${esc(game(l.game).name)} · ${cat(l.cat).name}</div></div><div style="text-align:right"><b class="num">${fmt(l.price)}</b><br><button class="btn small primary" data-add="${l.id}" style="margin-top:6px">${cart[l.id]?'В корзине':'Купить'}</button></div></div>`).join(''):'<p class="fine">Лотов пока нет.</p>'}
-   <div class="sec">Отзывы</div>
-   ${revs.length?revs.map(v=>`<div class="rev"><span class="star">${'★'.repeat(v.st)}</span> <small>${v.d}</small><div>${esc(v.t)}</div></div>`).join(''):'<p class="fine">Отзывов пока нет. Они появятся после первых сделок.</p>'}
-  </div>`;
- $('#sellerDlg').showModal();
+/* seller page (hash route #/seller/<id|me>) */
+function openSeller(id){location.hash='#/seller/'+(id===-1?'me':id)}
+function route(){
+ const m=location.hash.match(/^#\/seller\/(me|\d+)$/);
+ const id=m?(m[1]==='me'?-1:parseInt(m[1])):null;
+ const ok=m&&seller(id);
+ $('#shop').hidden=!!ok;$('#spage').hidden=!ok;
+ if(ok){SP.id=id;SP.tab='lots';SP.edit=false;renderSeller();window.scrollTo(0,0)}
 }
+function revsFor(s){
+ if(s.id===-1)return [];
+ const r=rng(s.id*31+7),n=Math.min(12,Math.max(4,Math.round(s.reviews/90))),L=LOTS.filter(l=>l.seller===s.id);
+ const base=Array.from({length:n},()=>({n:BUYERS[Math.floor(r()*BUYERS.length)],st:r()>.18?5:(r()>.5?4:3),t:REVIEWS[Math.floor(r()*REVIEWS.length)],lot:L.length?L[Math.floor(r()*L.length)].title:'',d:Math.round(1+r()*60)+' дн. назад'}));
+ return (reviews[s.id]||[]).concat(base);
+}
+function renderSeller(){
+ const s=seller(SP.id),own=s.id===-1,L=LOTS.filter(l=>l.seller===s.id),R=revsFor(s);
+ const pos=R.length?Math.round(R.filter(v=>v.st>=4).length*100/R.length)+'%':'—';
+ const about=own?(bio||'Расскажите о себе: чем торгуете и как быстро отвечаете.'):BIOS[s.id%BIOS.length];
+ const row=l=>`<div class="ci"><div><div class="t">${esc(l.title)}</div><div class="s">${esc(game(l.game).name)} · ${cat(l.cat).name} · ${l.stock} шт. · ${l.delivery==='auto'?'автовыдача':'вручную'}</div><div class="s">${esc(l.desc)}</div></div><div style="text-align:right"><b class="num">${fmt(l.price)}</b><br>${own?`<button class="btn small ghost" data-dellot="${l.id}">Снять с продажи</button>`:`<button class="btn small primary" data-add="${l.id}" style="margin-top:6px">${cart[l.id]?'В корзине':'Купить'}</button>`}</div></div>`;
+ const rv=v=>`<div class="rev"><span class="star">${'★'.repeat(v.st)}</span> <b>${esc(v.n)}</b> <small>· ${esc(v.d)}${v.lot?' · '+esc(v.lot):''}</small><div>${esc(v.t)}</div></div>`;
+ const dist=[5,4,3,2,1].map(k=>{const c=R.filter(v=>v.st===k).length;return `<span>${k} ★</span><i><b style="width:${R.length?c*100/R.length:0}%"></b></i><span class="num">${c}</span>`}).join('');
+ const aboutHTML=own&&SP.edit?`<div class="about"><div class="field"><textarea id="bioIn" maxlength="300" aria-label="О себе">${esc(bio)}</textarea></div><button class="btn small primary" data-act="bioSave">Сохранить</button> <button class="btn small ghost" data-act="bioCancel">Отмена</button></div>`:`<p class="about">${esc(about)}</p>`;
+ $('#spage').innerHTML=`<button class="btn small ghost" data-act="home" style="margin-top:14px">← К каталогу</button>
+ <section class="hero" style="--h:${s.h}"><div class="ban"></div>
+  <div class="in"><span class="ava" style="--h:${s.h}">${avInner(s)}<span class="dot${s.online?' on':''}"></span></span>
+   <div style="flex:1;min-width:180px;padding-bottom:4px"><h1>${esc(s.name)}</h1><div class="fine">${s.online?'Сейчас онлайн':'Был недавно'} · на площадке с ${s.since}</div></div>
+   ${own?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-act="ava">Сменить фото</button><button class="btn small" data-act="bio">О себе</button></div>':''}</div>
+  ${aboutHTML}
+  <div class="stats"><div><b class="num"><span class="star">★</span> ${own&&!R.length?'—':s.rating.toFixed(1)}</b><span>рейтинг</span></div><div><b class="num">${s.deals}</b><span>сделок</span></div><div><b class="num">${L.length}</b><span>${plural(L.length,['лот','лота','лотов'])} сейчас</span></div><div><b class="num">${pos}</b><span>положительных</span></div></div>
+ </section>
+ <div class="cats"><button class="chip" data-stab="lots" aria-pressed="${SP.tab==='lots'}">Товары <span class="num">${L.length}</span></button><button class="chip" data-stab="rev" aria-pressed="${SP.tab==='rev'}">Отзывы <span class="num">${own?R.length:s.reviews}</span></button></div>
+ <div class="tools" style="display:block;padding:4px 16px 12px">${SP.tab==='lots'
+  ?(L.length?L.map(row).join(''):'<p class="fine">Лотов пока нет.'+(own?' Нажмите «Продать» вверху страницы.':'')+'</p>')
+  :(R.length?`<div class="dist">${dist}</div>`+R.map(rv).join('')+(!own&&s.reviews>R.length?`<p class="fine">Показаны последние ${R.length} из ${s.reviews}.</p>`:''):'<p class="fine">Отзывов пока нет. Они появятся после первых сделок.</p>')}</div>`;
+}
+window.addEventListener('hashchange',route);
 
 /* cart */
 function cartItems(){return Object.keys(cart).map(id=>({l:LOTS.find(x=>x.id==id),q:cart[id]})).filter(x=>x.l)}
@@ -480,8 +574,8 @@ function renderCart(){
    <button class="btn ghost small" data-del="${l.id}" style="justify-self:end">Убрать</button>
   </div>`).join('')+
   `<div class="total"><span>Итого</span><span class="num">${fmt(total)}</span></div>
-   <button class="btn primary" data-checkout style="width:100%;justify-content:center">Оформить заказ (демо)</button>
-   <p class="fine">Деньги списываться не будут. В реальной сделке они хранятся у площадки, пока вы не подтвердите получение.</p>`;
+   <button class="btn primary" data-checkout style="width:100%;justify-content:center">Оплатить с баланса</button>
+   <p class="fine">Оплата идёт с баланса (раздел «Финансы»). Деньги хранятся у площадки, пока вы не подтвердите получение.</p>`;
 }
 const STAGES=['Оплачен','Товар передан','Сделка завершена'];
 function renderOrders(){
@@ -492,6 +586,7 @@ function renderOrders(){
    <div class="s">${esc(o.date)}</div>
    <div class="step">${STAGES.map((s,k)=>`<span class="${k<=o.status?'done':''}">${s}</span>`).join('')}</div>
    ${o.items.map(x=>`<div class="s">${x.q} × ${esc(x.title)}</div>`).join('')}
+   ${o.status===2?[...new Set(o.items.map(x=>x.s).filter(x=>x!==undefined&&seller(x)))].map(sid=>(o.rv||[]).includes(sid)?`<div class="fine">Отзыв о ${esc(seller(sid).name)} оставлен</div>`:`<button class="btn small" data-rev="${i}:${sid}" style="margin-top:10px">Оставить отзыв: ${esc(seller(sid).name)}</button>`).join(''):''}
    ${o.status===0?`<button class="btn small" data-ord="${i}" style="margin-top:10px">Продавец передал товар (имитация)</button>`:''}
    ${o.status===1?`<button class="btn small primary" data-ord="${i}" style="margin-top:10px">Подтвердить получение</button><p class="fine">После подтверждения деньги уйдут продавцу.</p>`:''}
   </div>`).join('');
@@ -506,8 +601,8 @@ function openCart(t){updateBadge();setTab(t||'cart');if(!$('#cartDlg').open)$('#
 function addToCart(id){
  const l=LOTS.find(x=>x.id===id);if(!l)return;
  cart[id]=Math.min(l.stock,(cart[id]||0)+(cart[id]?0:1));
- save();updateBadge();renderLots();toast('Добавлено в корзину');
- if($('#sellerDlg').open)$('#sellerDlg').querySelectorAll('[data-add="'+id+'"]').forEach(b=>b.textContent='В корзине');
+ save();updateBadge();renderLots();toast('Добавлено в корзину');if(!$('#spage').hidden)renderSeller();
+ 
 }
 
 /* sell form */
@@ -535,7 +630,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.cat){S.cat=t.dataset.cat;S.limit=24;refresh();return}
  if(t.dataset.seller!==undefined){openSeller(parseInt(t.dataset.seller));return}
  if(t.dataset.add){addToCart(parseInt(t.dataset.add));return}
- if(t.dataset.act==='home'){S.game='all';S.cat='all';S.q='';$('#q').value='';S.limit=24;refresh();window.scrollTo(0,0);return}
+ if(t.dataset.act==='home'){if(location.hash)location.hash='';S.game='all';S.cat='all';S.q='';$('#q').value='';S.limit=24;refresh();window.scrollTo(0,0);return}
  if(t.dataset.act==='sell'){if(USER)$('#sellDlg').showModal();else openAuth('Чтобы выставить лот, войдите в аккаунт.',()=>$('#sellDlg').showModal());return}
  if(t.dataset.act==='auth'){if(USER)openMe();else openAuth();return}
  if(t.dataset.sso){sso(t.dataset.sso);return}
@@ -550,6 +645,22 @@ document.addEventListener('click',e=>{
   if(!USER){openAuth('Чтобы оформить заказ, войдите в аккаунт.',checkout);return}
   checkout();return}
  if(t.dataset.ord!==undefined){const o=orders[parseInt(t.dataset.ord)];if(o&&o.status<2){o.status++;save();renderOrders();if(o.status===2)toast('Сделка завершена, деньги ушли продавцу')}return}
+ if(t.dataset.act==='fin'){openFin();return}
+ if(t.dataset.ftab){FIN.tab=t.dataset.ftab;renderFin();return}
+ if(t.dataset.preset){$('#fAmt').value=t.dataset.preset;return}
+ if(t.dataset.stab){SP.tab=t.dataset.stab;renderSeller();return}
+ if(t.dataset.act==='mypage'){$('#meDlg').close();openSeller(-1);return}
+ if(t.dataset.act==='ava'){$('#avaIn').click();return}
+ if(t.dataset.act==='avaDel'){delAvatar();return}
+ if(t.dataset.act==='bio'){SP.edit=true;renderSeller();return}
+ if(t.dataset.act==='bioCancel'){SP.edit=false;renderSeller();return}
+ if(t.dataset.act==='bioSave'){bio=$('#bioIn').value.trim().slice(0,300);save();SP.edit=false;renderSeller();return}
+ if(t.dataset.dellot){const k=parseInt(t.dataset.dellot);LOTS=LOTS.filter(l=>l.id!==k);mine=mine.filter(l=>l.id!==k);delete cart[k];save();updateBadge();refresh();renderSeller();toast('Лот снят с продажи');return}
+ if(t.dataset.rev){const [o,sd]=t.dataset.rev.split(':').map(Number);REV={o,s:sd};$('#revDlg').showModal();return}
+ if(t.dataset.act==='help'){openHelp();return}
+ if(t.dataset.act==='tkNew'){HELP.view='new';renderHelp();return}
+ if(t.dataset.act==='tkBack'){HELP.view='list';renderHelp();return}
+ if(t.dataset.tk){HELP.view='t';HELP.id=t.dataset.tk;renderHelp();return}
  if(t.id==='more'){S.limit+=24;renderLots()}
 });
 $('#q').addEventListener('input',e=>{S.q=e.target.value;S.limit=24;renderLots()});
@@ -565,10 +676,11 @@ const UKEY=KEY+'-user';
 try{USER=JSON.parse(localStorage.getItem(UKEY)||'null')}catch(e){}
 function applyUser(){
  if(USER){ME.name=USER.name;ME.h=[...USER.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360}else{ME.name='Вы';ME.h=215}
+ ME.avatar=(USER&&USER.avatar)||null;
  const b=$('#authBtn');
- b.innerHTML=USER?`<span class="who"><span class="ava" style="--h:${ME.h}">${esc(USER.name[0].toUpperCase())}</span><span class="n">${esc(USER.name)}</span></span>`:'Войти';
+ b.innerHTML=USER?`<span class="who"><span class="ava" style="--h:${ME.h}">${avInner(ME)}</span><span class="n">${esc(USER.name)}</span></span>`:'Войти';
  b.setAttribute('aria-label',USER?'Профиль '+USER.name:'Войти');
- renderLots();
+ renderLots();if(!$('#spage').hidden)renderSeller();if(USER&&$('#meDlg').open)openMe();refreshBal();
 }
 function openAuth(why,cb){
  afterAuth=cb||null;demoProv=null;$('#demoBox').hidden=true;
@@ -591,18 +703,113 @@ async function logout(){
 }
 function openMe(){
  $('#meDlg').innerHTML=`<div class="dlg-h"><h2 id="meT">Профиль</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
-  <div class="dlg-b"><div class="prof"><span class="ava" style="--h:${ME.h}">${esc(USER.name[0].toUpperCase())}</span>
+  <div class="dlg-b"><div class="prof"><span class="ava" style="--h:${ME.h}">${avInner(ME)}</span>
    <div><b style="font-size:18px">${esc(USER.name)}</b><div class="fine">Вход через ${esc(PROV[USER.provider]||USER.provider)}${USER.demo?' (демо)':''}</div></div></div>
    <p class="fine">Ваших лотов: <b class="num">${mine.length}</b>. Заказов: <b class="num">${orders.length}</b>.</p>
-   <button class="btn" data-logout>Выйти</button></div>`;
- $('#meDlg').showModal();
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="mypage">Моя страница</button><button class="btn" data-act="ava">Сменить фото</button>${USER.avatar?'<button class="btn ghost" data-act="avaDel">Удалить фото</button>':''}<button class="btn" data-logout>Выйти</button></div></div>`;
+ if(!$('#meDlg').open)$('#meDlg').showModal();
 }
-function checkout(){
+async function checkout(){
  const it=cartItems();if(!it.length)return;
- const total=it.reduce((a,x)=>a+x.l.price*x.q,0);
- orders.unshift({no:1000+orders.length+1,date:new Date().toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),
-  total,status:0,items:it.map(x=>({title:x.l.title,q:x.q}))});
- cart={};save();updateBadge();renderLots();setTab('orders');toast('Заказ оформлен (демо)');
+ const total=it.reduce((a,x)=>a+x.l.price*x.q,0),no=1000+orders.length+1;
+ try{W=await wallet('pay',{amount:total,order:no})}catch(e){toast(e.message);FIN.tab='deposit';openFin();return}
+ orders.unshift({no,date:new Date().toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),
+  total,status:0,items:it.map(x=>({title:x.l.title,q:x.q,s:x.l.seller}))});
+ cart={};save();updateBadge();renderLots();setTab('orders');refreshBal();toast('Заказ оплачен с баланса');
+}
+/* support tickets (need the server) */
+async function api(url,method,body){
+ const r=await fetch(url,{method:method||'GET',credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Ошибка');return d;
+}
+async function openHelp(){
+ if(!SERVER){$('#helpBody').innerHTML='<div class="empty" style="margin-top:0"><b>Поддержка пока недоступна</b>Она работает, когда к странице подключён сервер из архива.</div>';if(!$('#helpDlg').open)$('#helpDlg').showModal();return}
+ if(!USER){openAuth('Чтобы написать в поддержку, войдите в аккаунт.',openHelp);return}
+ try{TK=await api('/api/support')}catch(e){toast(e.message);return}
+ HELP.view='list';renderHelp();if(!$('#helpDlg').open)$('#helpDlg').showModal();
+}
+const tkDate=i=>new Date(i).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function renderHelp(){
+ const t=TK.find(x=>x.id===HELP.id);let h;
+ if(HELP.view==='new')h=`<button class="btn small ghost" data-act="tkBack">← Назад</button>
+  <form id="tkForm"><div class="field"><label for="tkS">Тема</label><input id="tkS" maxlength="100" required placeholder="Например: не пришёл товар по заказу"></div>
+  <div class="field"><label for="tkT">Сообщение</label><textarea id="tkT" maxlength="2000" required placeholder="Опишите проблему: номер заказа, что произошло"></textarea></div>
+  <button class="btn primary" type="submit">Отправить</button></form>`;
+ else if(HELP.view==='t'&&t)h=`<button class="btn small ghost" data-act="tkBack">← Назад</button><h3 style="margin:8px 0 2px">${esc(t.subject)}</h3><div class="fine">${t.status==='open'?'Открыто':'Закрыто'}</div>
+  ${t.msgs.map(m=>`<div class="msg ${m.from==='admin'?'adm':''}"><small>${m.from==='admin'?'Поддержка':'Вы'} · ${tkDate(m.at)}</small>${esc(m.text)}</div>`).join('')}
+  <form id="tkReply"><div class="field"><textarea id="tkR" maxlength="2000" required aria-label="Ваш ответ" placeholder="${t.status==='open'?'Ваш ответ':'Обращение закрыто. Новое сообщение откроет его снова'}"></textarea></div><button class="btn primary small" type="submit">Отправить</button></form>`;
+ else h=`<button class="btn primary" data-act="tkNew" style="margin-bottom:10px">Новое обращение</button>`+(TK.length?TK.map(x=>`<button class="ci" data-tk="${x.id}" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)"><span class="t">${esc(x.subject)}</span><b class="fine">${x.status==='open'?(x.msgs[x.msgs.length-1].from==='admin'?'Есть ответ':'Ждёт ответа'):'Закрыто'}</b><span class="s">${tkDate(x.updatedAt)}</span></button>`).join(''):'<div class="empty" style="margin-top:0"><b>Обращений пока нет</b>Если что-то пошло не так с заказом или оплатой, напишите нам.</div>');
+ $('#helpBody').innerHTML=h;
+}
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='tkForm'&&e.target.id!=='tkReply')return;
+ e.preventDefault();
+ try{
+  if(e.target.id==='tkForm'){const t=await api('/api/support','POST',{subject:$('#tkS').value,text:$('#tkT').value});TK.unshift(t);HELP.view='t';HELP.id=t.id;toast('Обращение отправлено')}
+  else{const t=await api('/api/support/'+HELP.id,'POST',{text:$('#tkR').value});TK=TK.map(x=>x.id===t.id?t:x);toast('Сообщение отправлено')}
+  renderHelp();
+ }catch(err){toast(err.message)}
+});
+/* wallet: server ledger when the server is connected, otherwise a demo ledger in this browser */
+async function wallet(op,body){
+ if(SERVER){
+  const r=await fetch('/api/wallet'+(op?'/'+op:''),{method:op?'POST':'GET',credentials:'same-origin',headers:{'content-type':'application/json'},body:op?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Ошибка');return d;
+ }
+ let w=null;try{w=JSON.parse(localStorage.getItem(KEY+'-wallet')||'null')}catch(e){}
+ w=w||{balance:0,tx:[]};
+ if(op){const err=applyW(w,op,body);if(err)throw new Error(err);try{localStorage.setItem(KEY+'-wallet',JSON.stringify(w))}catch(e){}}
+ return w;
+}
+async function refreshBal(){const el=$('#bal');if(!USER){el.textContent='Финансы';return}try{W=await wallet();el.textContent=fmt(W.balance)}catch(e){}}
+async function openFin(){
+ if(!USER){openAuth('Чтобы пользоваться балансом, войдите в аккаунт.',openFin);return}
+ try{W=await wallet()}catch(e){toast(e.message);return}
+ $('#bal').textContent=fmt(W.balance);renderFin();if(!$('#finDlg').open)$('#finDlg').showModal();
+}
+function renderFin(){
+ const t=FIN.tab,FT={deposit:'Пополнение',withdraw:'Вывод',pay:'Оплата'};
+ const note=PAYMODE==='off'?'Приём платежей на этом сервере пока не подключён.':'Демо-режим: настоящие деньги не списываются и не выводятся.';
+ let body;
+ if(t==='hist')body=W.tx.length?W.tx.map(x=>`<div class="tx"><div><b>${FT[x.t]}</b><div class="fine">${esc(x.m)}${x.mask?' '+esc(x.mask):''} · ${new Date(x.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div></div><div style="text-align:right"><b class="num ${x.t==='deposit'?'plus':''}">${x.t==='deposit'?'+':'−'}${fmt(x.amt)}</b><div class="fine">${esc(x.s)}</div></div></div>`).join(''):'<div class="empty" style="margin-top:0"><b>Операций пока нет</b></div>';
+ else body=`<form id="finForm" data-op="${t}">
+  <div class="field"><label for="fAmt">Сумма, ₽</label><input id="fAmt" type="number" min="${t==='deposit'?10:100}" max="100000" required class="num"></div>
+  ${t==='deposit'?'<div class="presets">'+[500,1000,3000,5000].map(n=>`<button type="button" class="chip" data-preset="${n}">${n}</button>`).join('')+'</div>':''}
+  <div class="field"><label for="fMeth">Способ</label><select id="fMeth">${METHODS.map(m=>`<option>${m}</option>`).join('')}</select></div>
+  ${t==='withdraw'?'<div class="field"><label for="fDet">Номер карты, телефон или кошелёк</label><input id="fDet" required autocomplete="off"></div>':''}
+  <button class="btn primary" type="submit">${t==='deposit'?'Пополнить':'Вывести'}</button><p class="fine">${note}${t==='withdraw'?' Реквизиты не сохраняются, в истории остаются только последние 4 символа.':''}</p></form>`;
+ $('#finBody').innerHTML=`<div class="balbox"><span class="fine">Баланс</span><b class="num">${fmt(W.balance)}</b></div>
+  <div class="tabs" style="padding:0 0 12px">${[['deposit','Пополнить'],['withdraw','Вывести'],['hist','История']].map(([k,n])=>`<button class="chip" data-ftab="${k}" aria-pressed="${t===k}">${n}</button>`).join('')}</div>`+body;
+}
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='finForm')return;
+ e.preventDefault();
+ const op=e.target.dataset.op,det=$('#fDet');
+ try{W=await wallet(op,{amount:$('#fAmt').value,method:$('#fMeth').value,details:det?det.value:''});
+  $('#bal').textContent=fmt(W.balance);FIN.tab='hist';renderFin();toast(op==='deposit'?'Баланс пополнен':'Заявка на вывод создана')}
+ catch(err){toast(err.message)}
+});
+$('#revForm').addEventListener('submit',e=>{
+ e.preventDefault();const o=orders[REV&&REV.o];if(!o)return;
+ (reviews[REV.s]=reviews[REV.s]||[]).unshift({n:USER?USER.name:'Вы',st:+$('#rStars').value,t:$('#rText').value.trim()||'Без комментария.',lot:o.items[0].title,d:'только что'});
+ (o.rv=o.rv||[]).push(REV.s);save();$('#revDlg').close();e.target.reset();renderOrders();toast('Спасибо за отзыв');
+});
+/* avatar: crop to a square, re-encode as JPEG, then upload (server) or keep in this browser (demo) */
+function cropJpeg(file,size){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=size;const m=Math.min(im.width,im.height);
+  c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.85)};
+ im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+$('#avaIn').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f||!USER)return;
+ try{const b=await cropJpeg(f,256);
+  if(SERVER){const r=await fetch('/api/avatar',{method:'POST',credentials:'same-origin',headers:{'content-type':'image/jpeg'},body:b});if(!r.ok)throw 0;USER.avatar=(await r.json()).avatar}
+  else{USER.avatar=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)});try{localStorage.setItem(UKEY,JSON.stringify(USER))}catch(_){}}
+  applyUser();toast('Фото обновлено')}catch(_){toast('Не удалось загрузить фото')}
+});
+async function delAvatar(){
+ if(SERVER){try{await fetch('/api/avatar',{method:'DELETE',credentials:'same-origin'})}catch(e){}}
+ USER.avatar=null;try{localStorage.setItem(UKEY,JSON.stringify(USER))}catch(e){}
+ applyUser();toast('Фото удалено');
 }
 $('#demoForm').addEventListener('submit',e=>{
  e.preventDefault();const n=$('#demoName').value.trim();
@@ -613,9 +820,10 @@ try{const ae=new URLSearchParams(location.search).get('auth_error');
  if(ae){toast('Не удалось войти. Попробуйте ещё раз.');history.replaceState(null,'',location.pathname)}}catch(e){}
 (async()=>{try{
  const r=await fetch('/api/me',{credentials:'same-origin',headers:{accept:'application/json'}});
- if((r.headers.get('content-type')||'').includes('json')&&r.ok){const d=await r.json();SERVER=true;USER=d.user||null;applyUser()}
+ if((r.headers.get('content-type')||'').includes('json')&&r.ok){const d=await r.json();SERVER=true;USER=d.user||null;ICONS=d.icons||{};PAYMODE=d.payments||'demo';$('#adminLink').hidden=!d.admin;applyUser();refresh()}
 }catch(e){}})();
 
-initSell();refresh();updateBadge();applyUser();
+initSell();refresh();updateBadge();applyUser();route();
+if(location.hash==='#fin'){history.replaceState(null,'',location.pathname);setTimeout(openFin,400)}
 })();
 </script>

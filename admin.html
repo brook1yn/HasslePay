@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Админка: ИгроЛавка</title>
+<style>
+:root{color-scheme:light dark;--bg:#f1f4f8;--s:#fff;--ink:#142030;--mut:#5a6a7d;--line:#dce3ec;--acc:#2457f5;--good:#17804a;--bad:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#0d131b;--s:#151d28;--ink:#e7edf5;--mut:#93a3b6;--line:#253142;--acc:#7394ff;--good:#4cc283;--bad:#ee7b6e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--s);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header b{margin-right:12px}header a{margin-left:auto;color:var(--mut)}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--s);border-radius:8px;padding:7px 12px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+main{max-width:1100px;margin:16px auto;padding:0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.card{background:var(--s);border:1px solid var(--line);border-radius:10px;padding:12px}.card b{display:block;font-size:22px}.card span{color:var(--mut)}
+table{width:100%;border-collapse:collapse;background:var(--s);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:500}
+.wrap{overflow-x:auto}.two{display:grid;grid-template-columns:300px 1fr;gap:12px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+.list button{display:block;width:100%;text-align:left;margin-bottom:6px}.list button.on small{color:inherit}
+small,.mut{color:var(--mut)}.pane{background:var(--s);border:1px solid var(--line);border-radius:10px;padding:12px}
+.msg{padding:8px 10px;border-radius:10px;background:var(--bg);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}.msg.adm{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+textarea{width:100%;min-height:80px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.err{color:var(--bad)}.ok{color:var(--good)}.bad{color:var(--bad)}
+</style>
+<header><b>ИгроЛавка · Админка</b>
+ <button data-t="over">Обзор</button><button data-t="tk">Обращения</button><button data-t="us">Пользователи</button><button data-t="pay">Платежи</button>
+ <a href="/">На сайт</a></header>
+<main id="m">Загрузка…</main>
+<script>
+const $=s=>document.querySelector(s),m=$('#m');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rub=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n))+'\u00a0₽';
+const dt=i=>i?new Date(i).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+async function api(u,b){const r=await fetch(u,{method:b?'POST':'GET',credentials:'same-origin',headers:b?{'content-type':'application/json'}:{},body:b?JSON.stringify(b):void 0});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Ошибка');return d}
+let tab='over',sel=null,D=null;
+const URLS={over:'overview',tk:'tickets',us:'users',pay:'payments'};
+async function load(){document.querySelectorAll('header [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ try{D=await api('/api/admin/'+URLS[tab])}catch(e){m.innerHTML='<p class="err">'+esc(e.message)+'</p>';return}draw()}
+function draw(){
+ if(tab==='over'){const o=D;m.innerHTML='<div class="cards">'+[['Пользователей',o.users],['Заблокировано',o.banned],['Открытых обращений',o.openTickets],['Оплат принято',o.paidCount],['Сумма оплат',rub(o.paidSum)],['Ожидают оплаты',o.pending],['Сумма на балансах',rub(o.walletTotal)]].map(x=>'<div class="card"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('')+'</div>';return}
+ if(tab==='tk'){const L=D;if(!sel||!L.find(t=>t.id===sel))sel=L[0]&&L[0].id;const t=L.find(x=>x.id===sel);
+  m.innerHTML='<div class="two"><div class="list">'+(L.length?L.map(x=>'<button data-sel="'+x.id+'" class="'+(x.id===sel?'on':'')+'"><b>'+esc(x.subject)+'</b><br><small>'+esc(x.userName)+' · '+dt(x.updatedAt)+' · '+(x.status==='open'?(x.msgs[x.msgs.length-1].from==='user'?'ждёт ответа':'отвечено'):'закрыто')+'</small></button>').join(''):'<p class="mut">Обращений нет.</p>')+'</div>'
+  +'<div class="pane">'+(t?'<h3 style="margin:0 0 6px">'+esc(t.subject)+'</h3><small>'+esc(t.userName)+' · id '+esc(t.userId)+'</small>'+t.msgs.map(x=>'<div class="msg '+(x.from==='admin'?'adm':'')+'"><small>'+(x.from==='admin'?'Поддержка':esc(t.userName))+' · '+dt(x.at)+'</small>'+esc(x.text)+'</div>').join('')
+   +'<textarea id="rt" maxlength="2000" placeholder="Ответ пользователю"></textarea><p><button class="p" data-rep="0">Ответить</button> <button data-rep="1">Ответить и закрыть</button> <button data-close="'+(t.status==='open'?1:0)+'">'+(t.status==='open'?'Закрыть без ответа':'Открыть снова')+'</button></p>':'<p class="mut">Выберите обращение.</p>')+'</div></div>';return}
+ if(tab==='us'){m.innerHTML='<div class="wrap"><table><tr><th>Имя</th><th>Вход</th><th>Регистрация</th><th>Был</th><th>Баланс</th><th></th></tr>'+D.map(u=>'<tr><td>'+esc(u.name)+(u.banned?' <b class="bad">заблокирован</b>':'')+'<br><small>'+esc(u.id)+'</small></td><td>'+esc(u.provider)+'</td><td>'+dt(u.createdAt)+'</td><td>'+dt(u.lastLoginAt)+'</td><td>'+rub(u.balance)+'</td><td>'+(u.admin?'<small>админ</small>':'<button data-ban="'+u.id+'" data-v="'+(u.banned?0:1)+'">'+(u.banned?'Разблокировать':'Заблокировать')+'</button>')+'</td></tr>').join('')+'</table></div>';return}
+ if(tab==='pay'){m.innerHTML='<div class="wrap"><table><tr><th>Создан</th><th>Платёж</th><th>Пользователь</th><th>Сумма</th><th>Статус</th></tr>'+(D.length?D.map(p=>'<tr><td>'+dt(p.createdAt)+'</td><td><small>'+esc(p.id)+'</small></td><td><small>'+esc(p.userId)+'</small></td><td>'+rub(p.amount)+'</td><td class="'+(p.status==='paid'?'ok':(p.status==='pending'?'':'bad'))+'">'+esc(p.status)+'</td></tr>').join(''):'<tr><td colspan="5" class="mut">Платежей пока нет.</td></tr>')+'</table></div>'}
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.t){tab=d.t;load();return}
+ if(d.sel){sel=d.sel;draw();return}
+ try{
+  if(d.rep!==undefined){const text=$('#rt').value.trim();if(!text){alert('Введите ответ');return}await api('/api/admin/tickets/'+sel,{text,close:d.rep==='1'});load();return}
+  if(d.close!==undefined){await api('/api/admin/tickets/'+sel,{close:d.close==='1'});load();return}
+  if(d.ban){if(d.v==='1'&&!confirm('Заблокировать пользователя? Он не сможет войти и писать в поддержку.'))return;await api('/api/admin/users/'+d.ban+'/ban',{banned:d.v==='1'});load()}
+ }catch(err){alert(err.message)}});
+load();
+</script>
+</html>
