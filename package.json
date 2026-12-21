@@ -1,0 +1,14 @@
+{
+  "name": "igrolavka-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Сервер входа через Яндекс и VK ID для прототипа ИгроЛавка",
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "start": "node --env-file=.env server.js"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.0",
+    "express": "^4.21.2"
+  }
+}

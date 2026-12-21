@@ -1,0 +1,240 @@
+'use strict';
+/*
+ * ИгроЛавка: сервер входа через Яндекс и VK ID (OAuth 2.0, authorization code).
+ * Клиентские секреты остаются здесь и в браузер не попадают.
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const express = require('express');
+const cookieSession = require('cookie-session');
+
+const {
+  PORT = '3000',
+  BASE_URL = `http://localhost:${process.env.PORT || 3000}`,
+  SESSION_SECRET,
+  YANDEX_CLIENT_ID,
+  YANDEX_CLIENT_SECRET,
+  VK_CLIENT_ID,
+  VK_CLIENT_SECRET,
+  // Адреса VK ID вынесены в настройки: сверяйте их с актуальной документацией id.vk.com/docs
+  VK_AUTHORIZE_URL = 'https://id.vk.ru/authorize',
+  VK_TOKEN_URL = 'https://id.vk.ru/oauth2/auth',
+  VK_USERINFO_URL = 'https://id.vk.ru/oauth2/user_info',
+} = process.env;
+
+if (!SESSION_SECRET || SESSION_SECRET.length < 16) {
+  console.error('Задайте SESSION_SECRET (не короче 16 символов) в файле .env');
+  process.exit(1);
+}
+
+/* ---------- HTTP-помощник ---------- */
+
+async function postForm(url, params) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    body: new URLSearchParams(params),
+  });
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* ответ не JSON */ }
+  if (!res.ok || data.error) {
+    throw new Error(`${url} -> ${res.status} ${data.error || ''} ${data.error_description || ''}`.trim());
+  }
+  return data;
+}
+
+/* ---------- Провайдеры ---------- */
+
+const providers = {
+  yandex: {
+    label: 'Яндекс',
+    enabled: Boolean(YANDEX_CLIENT_ID && YANDEX_CLIENT_SECRET),
+    authorizeUrl: 'https://oauth.yandex.ru/authorize',
+    pkce: false,
+    // Права (scope) задаются в настройках приложения на oauth.yandex.ru
+    authorizeParams: () => ({ client_id: YANDEX_CLIENT_ID }),
+    async exchange({ code }) {
+      const data = await postForm('https://oauth.yandex.ru/token', {
+        grant_type: 'authorization_code',
+        code,
+        client_id: YANDEX_CLIENT_ID,
+        client_secret: YANDEX_CLIENT_SECRET,
+      });
+      return data.access_token;
+    },
+    async profile(token) {
+      const res = await fetch('https://login.yandex.ru/info?format=json', {
+        headers: { Authorization: `OAuth ${token}` },
+      });
+      if (!res.ok) throw new Error(`login.yandex.ru/info -> ${res.status}`);
+      const u = await res.json();
+      return { pid: String(u.id), name: u.display_name || u.real_name || u.login || `Яндекс ${u.id}` };
+    },
+  },
+
+  vk: {
+    label: 'VK',
+    enabled: Boolean(VK_CLIENT_ID),
+    authorizeUrl: VK_AUTHORIZE_URL,
+    pkce: true, // VK ID требует PKCE
+    authorizeParams: () => ({ client_id: VK_CLIENT_ID, scope: 'vkid.personal_info' }),
+    async exchange({ code, redirectUri, verifier, deviceId, state }) {
+      const body = {
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: verifier,
+        client_id: VK_CLIENT_ID,
+        device_id: deviceId,
+        redirect_uri: redirectUri,
+        state,
+      };
+      if (VK_CLIENT_SECRET) body.client_secret = VK_CLIENT_SECRET;
+      const data = await postForm(VK_TOKEN_URL, body);
+      return data.access_token;
+    },
+    async profile(token) {
+      const data = await postForm(VK_USERINFO_URL, { client_id: VK_CLIENT_ID, access_token: token });
+      const u = data.user || data;
+      const pid = String(u.user_id || u.id || '');
+      if (!pid) throw new Error('VK ID не вернул идентификатор пользователя');
+      const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || `VK ${pid}`;
+      return { pid, name };
+    },
+  },
+};
+const getProvider = (name) => (Object.hasOwn(providers, name) ? providers[name] : null);
+
+/* ---------- Пользователи (файл для примера; в проде нужна база данных) ---------- */
+
+const DATA_DIR = path.join(__dirname, 'data');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+
+function loadUsers() {
+  try { return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')); } catch { return {}; }
+}
+
+// Первый вход создаёт аккаунт (регистрация), следующие входы находят его.
+function upsertUser(provider, providerId, name) {
+  const users = loadUsers();
+  const key = `${provider}:${providerId}`;
+  const now = new Date().toISOString();
+  let isNew = false;
+  if (!users[key]) {
+    users[key] = { id: crypto.randomUUID(), provider, providerId, name, createdAt: now };
+    isNew = true;
+  }
+  users[key].name = name;
+  users[key].lastLoginAt = now;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
+  return { user: users[key], isNew };
+}
+
+function safeEqual(a, b) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+/* ---------- Приложение ---------- */
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(cookieSession({
+  name: 'igrolavka',
+  keys: [SESSION_SECRET],
+  maxAge: 7 * 24 * 3600 * 1000,
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: BASE_URL.startsWith('https://'),
+}));
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
+
+// Страница площадки: тот же файл, что в артефакте, обёрнутый в документ
+const page = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
+const html = '<!doctype html>\n<html lang="ru">\n<meta charset="utf-8">\n'
+  + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+  + '<style>html{color-scheme:light}body{margin:0;font-size:14px}</style>\n'
+  + page + '\n</html>';
+app.get('/', (req, res) => res.type('html').send(html));
+
+// Кто сейчас вошёл. Страница вызывает это при загрузке и понимает, что работает сервер.
+app.get('/api/me', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ user: (req.session && req.session.user) || null });
+});
+
+// Шаг 1: отправляем пользователя на страницу согласия провайдера
+app.get('/auth/:provider', (req, res) => {
+  const name = req.params.provider;
+  const p = getProvider(name);
+  if (!p || !p.enabled) return res.status(404).type('text').send('Этот способ входа не настроен на сервере.');
+
+  const state = crypto.randomBytes(16).toString('hex');
+  const oauth = { provider: name, state };
+  const params = {
+    response_type: 'code',
+    redirect_uri: `${BASE_URL}/auth/${name}/callback`,
+    state,
+    ...p.authorizeParams(),
+  };
+  if (p.pkce) {
+    oauth.verifier = crypto.randomBytes(32).toString('base64url');
+    params.code_challenge = crypto.createHash('sha256').update(oauth.verifier).digest('base64url');
+    params.code_challenge_method = 'S256';
+  }
+  req.session.oauth = oauth;
+  res.redirect(`${p.authorizeUrl}?${new URLSearchParams(params)}`);
+});
+
+// Шаг 2: провайдер вернул пользователя с кодом. Меняем код на токен и читаем профиль.
+app.get('/auth/:provider/callback', async (req, res) => {
+  const name = req.params.provider;
+  const p = getProvider(name);
+  const saved = req.session && req.session.oauth;
+  if (req.session) req.session.oauth = null;
+
+  const fail = (why) => {
+    console.warn('[auth]', name, why);
+    res.redirect('/?auth_error=' + encodeURIComponent(why));
+  };
+
+  if (!p || !p.enabled) return fail('provider');
+  if (req.query.error) return fail(String(req.query.error).slice(0, 40));
+  if (!saved || saved.provider !== name || !saved.state
+      || !safeEqual(saved.state, String(req.query.state || ''))) return fail('state');
+  const code = String(req.query.code || '');
+  if (!code) return fail('code');
+
+  try {
+    const token = await p.exchange({
+      code,
+      redirectUri: `${BASE_URL}/auth/${name}/callback`,
+      verifier: saved.verifier,
+      deviceId: String(req.query.device_id || ''),
+      state: saved.state,
+    });
+    if (!token) throw new Error('провайдер не вернул токен');
+    const prof = await p.profile(token);
+    const { user } = upsertUser(name, prof.pid, prof.name);
+    req.session.user = { id: user.id, provider: name, name: user.name };
+    res.redirect('/');
+  } catch (err) {
+    console.error('[auth]', name, err.message);
+    fail('exchange');
+  }
+});
+
+app.post('/auth/logout', (req, res) => {
+  req.session = null;
+  res.status(204).end();
+});
+
+app.listen(Number(PORT), () => {
+  const on = Object.entries(providers).filter(([, p]) => p.enabled).map(([, p]) => p.label);
+  console.log(`ИгроЛавка: ${BASE_URL}`);
+  console.log(`Настроен вход: ${on.length ? on.join(', ') : 'ни один провайдер (заполните .env)'}`);
+});

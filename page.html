@@ -1,0 +1,619 @@
+<title>ИгроЛавка</title>
+<meta name="claude:search" content="Торговая площадка для игровых товаров и услуг на русском языке: аккаунты, скины и предметы, внутриигровая валюта, буст и ключи. Можно искать и фильтровать лоты, открывать профили продавцов, класть товары в корзину, оформлять демо-заказ с подтверждением получения и выставлять свой лот. Похожа на биржи игровых товаров вроде FunPay. Есть вход и регистрация через Яндекс и VK: здесь это имитация, а с подключённым сервером работает настоящий OAuth. Данные вымышленные, оплата не проводится.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap">
+<style>
+/* Layout: sticky top bar, left rail with games, main column of lot rows. Cool paper ground, cobalt accent, amber for ratings. */
+:root{
+  --bg:#f1f4f8; --surface:#ffffff; --ink:#142030; --muted:#5a6a7d; --line:#dce3ec;
+  --chip:#e8edf4; --accent:#2457f5; --accent-ink:#ffffff; --good:#17804a; --warn:#a85f00; --star:#d99a00;
+  --shadow:0 1px 2px rgba(20,32,48,.06),0 6px 20px rgba(20,32,48,.06);
+  --font-body:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:"Unbounded","Onest",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d131b; --surface:#151d28; --ink:#e7edf5; --muted:#93a3b6; --line:#253142;
+    --chip:#1d2735; --accent:#7394ff; --accent-ink:#0a1020; --good:#4cc283; --warn:#e8a63f; --star:#f0b429;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d131b; --surface:#151d28; --ink:#e7edf5; --muted:#93a3b6; --line:#253142;
+  --chip:#1d2735; --accent:#7394ff; --accent-ink:#0a1020; --good:#4cc283; --warn:#e8a63f; --star:#f0b429;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums}
+
+/* top bar */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);
+  margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;padding-block:10px}
+.logo{font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;white-space:nowrap;background:none;border:0;padding:0}
+.logo i{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--accent);color:var(--accent-ink);font-style:normal;font-size:14px}
+.search{flex:1;min-width:0;position:relative}
+.search input{width:100%;height:40px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;outline-offset:0}
+.btn{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);padding:0 14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.small{height:34px;padding:0 12px;font-size:14px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.badge{min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
+.badge[hidden]{display:none}
+
+/* notice */
+.notice{margin:14px 0 0;padding:10px 14px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-size:14px;background:var(--surface)}
+.notice b{color:var(--ink)}
+
+/* page grid */
+.page{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;margin-top:18px;align-items:start}
+.rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px)}
+.rail h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 8px;font-weight:600}
+.games{display:flex;flex-direction:column;gap:2px;list-style:none;margin:0;padding:0}
+.game{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;border:0;background:transparent;text-align:left}
+.game:hover{background:var(--chip)}
+.game[aria-pressed="true"]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line),var(--shadow);font-weight:600}
+.mono{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;font-size:11px;font-weight:700;color:#fff;background:hsl(var(--h) 55% 42%);letter-spacing:.02em}
+.game .cnt{margin-left:auto;color:var(--muted);font-size:13px}
+
+/* toolbar */
+.head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.head h1{font-family:var(--font-display);font-size:22px;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:700}
+.head .sub{color:var(--muted);font-size:14px}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;height:34px;padding:0 14px;font-size:14px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tools label{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted)}
+.tools input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.tools select,.tools input[type=number]{height:34px;border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:0 8px}
+.tools input[type=number]{width:96px}
+.tools .grow{margin-left:auto}
+
+/* lot rows */
+.lots{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.lot{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.lot:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.seller{display:flex;align-items:center;gap:10px;min-width:0;background:none;border:0;padding:0;text-align:left}
+.ava{position:relative;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:hsl(var(--h) 45% 40%)}
+.ava .dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--muted);border:2px solid var(--surface)}
+.ava .dot.on{background:var(--good)}
+.seller b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seller:hover b{text-decoration:underline}
+.seller small{color:var(--muted);font-size:13px}
+.star{color:var(--star)}
+.body{min-width:0}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.tag{font-size:12px;border-radius:5px;padding:2px 7px;background:var(--chip);color:var(--muted);font-weight:500}
+.tag.auto{color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}
+.tag.hand{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.title{font-weight:600;overflow-wrap:anywhere}
+.desc{color:var(--muted);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.buy{display:flex;align-items:center;gap:12px;justify-content:flex-end}
+.price{font-weight:700;font-size:18px;white-space:nowrap}
+.stock{display:block;font-weight:400;font-size:12px;color:var(--muted);text-align:right}
+.more{margin:14px auto 0;display:flex}
+.empty{padding:40px 16px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px;margin-top:12px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+
+/* dialogs */
+dialog{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:0;width:calc(100% - 32px);max-width:560px;box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(8,12,18,.55)}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dlg-h h2{margin:0;font-size:18px;font-family:var(--font-display);letter-spacing:-.02em}
+.dlg-h .x{margin-left:auto;width:34px;height:34px;border-radius:8px;border:0;background:var(--chip);font-size:18px;line-height:1}
+.dlg-b{padding:16px 18px 18px;max-height:min(70vh,640px);overflow:auto}
+dialog.drawer{margin:0 0 0 auto;height:100dvh;max-height:none;max-width:440px;width:100%;border-radius:0;border-width:0 0 0 1px;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
+dialog.drawer[open]{display:flex;flex-direction:column}
+dialog.drawer .dlg-b{flex:1;max-height:none}
+.tabs{display:flex;gap:6px;padding:10px 18px 0}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label,.field legend{font-size:13px;color:var(--muted);font-weight:500}
+.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 10px;width:100%}
+.field textarea{min-height:78px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+fieldset.field{border:0;padding:0;margin:0 0 12px}
+.radios{display:flex;gap:16px;flex-wrap:wrap}
+.radios label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:14px}
+
+.prof{display:flex;gap:14px;align-items:center}
+.prof .ava{width:56px;height:56px;font-size:22px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.stats div{background:var(--bg);border-radius:8px;padding:9px 10px}
+.stats b{display:block;font-size:17px}
+.stats span{font-size:12px;color:var(--muted)}
+.rev{border-top:1px solid var(--line);padding:10px 0}
+.rev small{color:var(--muted)}
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px;font-weight:600}
+
+.ci{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ci .t{font-weight:600;overflow-wrap:anywhere}
+.ci .s{color:var(--muted);font-size:13px}
+.step{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 10px}
+.step span{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.step span.done{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good);font-weight:600}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.qty button{width:30px;height:30px;border:0;background:var(--chip)}
+.qty span{min-width:30px;text-align:center}
+.total{display:flex;justify-content:space-between;font-size:18px;font-weight:700;margin:14px 0 10px}
+.fine{color:var(--muted);font-size:13px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+
+/* sign-in */
+.who{display:inline-flex;align-items:center;gap:8px;max-width:170px}
+.who .ava{width:24px;height:24px;font-size:12px}
+.who .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sso{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.sso .btn{height:46px;padding:0 14px;gap:12px;font-size:15px}
+.sso .pm{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:#fff;font-weight:700;font-size:12px}
+.sso .pm.ya{background:#cf3a32}
+.sso .pm.vk{background:#2f6fd8}
+.demo{border:1px dashed var(--line);border-radius:10px;padding:12px;background:var(--bg);margin:0 0 12px}
+.demo .field{margin:10px 0}
+.why{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-size:14px}
+@media (max-width:860px){
+  .page{grid-template-columns:minmax(0,1fr);gap:12px}
+  .rail{position:static}
+  .rail h2{display:none}
+  .games{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:6px}
+  .game{width:auto;flex:none;border:1px solid var(--line);background:var(--surface);padding:6px 10px}
+  .game .cnt{display:none}
+  .lot{grid-template-columns:minmax(0,1fr) auto}
+  .lot .seller{grid-column:1/-1}
+  .tools .grow{margin-left:0}
+}
+@media (max-width:560px){
+  .bar-in{flex-wrap:wrap;gap:10px}
+  .logo{order:1}
+  .search{order:3;flex-basis:100%}
+  .bar-in .sp{order:2;margin-left:auto;display:flex;gap:8px}
+  .lot{grid-template-columns:minmax(0,1fr)}
+  .buy{justify-content:space-between}
+  .row2{grid-template-columns:1fr}
+  .btn .lbl{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header class="bar">
+  <div class="bar-in">
+    <button class="logo" data-act="home" aria-label="ИгроЛавка, на главную"><i>Л</i>ИгроЛавка</button>
+    <div class="search"><input id="q" type="search" placeholder="Поиск: игра, предмет, аккаунт, услуга" aria-label="Поиск по лотам"></div>
+    <div class="sp" style="display:flex;gap:8px">
+      <button class="btn" id="authBtn" data-act="auth">Войти</button>
+      <button class="btn" data-act="sell"><span aria-hidden="true">＋</span><span class="lbl">Продать</span></button>
+      <button class="btn primary" data-act="cart" aria-label="Корзина и заказы"><span class="lbl">Корзина</span><span aria-hidden="true" class="lbl2"></span><span class="badge num" id="cartBadge" hidden>0</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="notice"><b>Учебный прототип.</b> Лоты, продавцы и отзывы вымышленные, оплата не проводится. Зато работают поиск, фильтры, профили, корзина, заказ с подтверждением получения, размещение своего лота и вход через Яндекс или VK (здесь в виде имитации).</p>
+
+  <div class="page">
+    <nav class="rail" aria-label="Игры">
+      <h2>Игры</h2>
+      <ul class="games" id="games"></ul>
+    </nav>
+
+    <section aria-live="polite">
+      <div class="head"><h1 id="h1">Все игры</h1><span class="sub num" id="sub"></span></div>
+      <div class="cats" id="cats" role="group" aria-label="Категория"></div>
+      <div class="tools">
+        <label><input type="checkbox" id="fOnline"> Продавец онлайн</label>
+        <label><input type="checkbox" id="fAuto"> Автовыдача</label>
+        <label>Цена до <input type="number" id="fMax" min="0" step="100" placeholder="₽" class="num"></label>
+        <label class="grow">Сортировка
+          <select id="fSort">
+            <option value="price-asc">Сначала дешёвые</option>
+            <option value="price-desc">Сначала дорогие</option>
+            <option value="rating">По рейтингу продавца</option>
+            <option value="new">Сначала новые</option>
+          </select>
+        </label>
+      </div>
+      <div class="lots" id="lots"></div>
+      <button class="btn more" id="more" hidden>Показать ещё</button>
+    </section>
+  </div>
+</main>
+
+<dialog id="sellerDlg" aria-labelledby="sellerT"></dialog>
+
+<dialog id="cartDlg" class="drawer" aria-labelledby="cartT">
+  <div class="dlg-h"><h2 id="cartT">Корзина</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <div class="tabs">
+    <button class="chip" data-tab="cart" aria-pressed="true">Корзина</button>
+    <button class="chip" data-tab="orders" aria-pressed="false">Заказы <span class="num" id="ordCnt"></span></button>
+  </div>
+  <div class="dlg-b" id="cartPane"></div>
+  <div class="dlg-b" id="ordersPane" hidden></div>
+</dialog>
+
+<dialog id="sellDlg" aria-labelledby="sellT">
+  <div class="dlg-h"><h2 id="sellT">Новый лот</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <form class="dlg-b" id="sellForm">
+    <div class="row2">
+      <div class="field"><label for="sGame">Игра</label><select id="sGame"></select></div>
+      <div class="field"><label for="sCat">Категория</label><select id="sCat"></select></div>
+    </div>
+    <div class="field"><label for="sTitle">Название лота</label><input id="sTitle" required maxlength="90" placeholder="Например: Аккаунт, 40 уровень, почта в комплекте"></div>
+    <div class="field"><label for="sDesc">Описание</label><textarea id="sDesc" maxlength="300" placeholder="Что входит, как передаёте, сроки"></textarea></div>
+    <div class="row2">
+      <div class="field"><label for="sPrice">Цена, ₽</label><input id="sPrice" type="number" min="1" max="1000000" required class="num"></div>
+      <div class="field"><label for="sStock">В наличии, шт.</label><input id="sStock" type="number" min="1" max="999" value="1" required class="num"></div>
+    </div>
+    <fieldset class="field"><legend>Передача</legend>
+      <div class="radios">
+        <label><input type="radio" name="sDel" value="manual" checked> Вручную после оплаты</label>
+        <label><input type="radio" name="sDel" value="auto"> Автовыдача</label>
+      </div>
+    </fieldset>
+    <button class="btn primary" type="submit">Выставить лот</button>
+    <p class="fine">Лот появится в каталоге под вашим именем и сохранится в этом браузере.</p>
+  </form>
+</dialog>
+
+<dialog id="authDlg" aria-labelledby="authT">
+  <div class="dlg-h"><h2 id="authT">Вход и регистрация</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <div class="dlg-b">
+    <p class="why" id="authWhy" hidden></p>
+    <p style="margin:0">Пароль придумывать не нужно. Аккаунт на ИгроЛавке создаётся при первом входе через Яндекс или VK.</p>
+    <div class="sso">
+      <button class="btn" data-sso="yandex"><span class="pm ya" aria-hidden="true">Я</span>Войти через Яндекс</button>
+      <button class="btn" data-sso="vk"><span class="pm vk" aria-hidden="true">VK</span>Войти через VK</button>
+    </div>
+    <div class="demo" id="demoBox" hidden>
+      <b id="demoT"></b>
+      <p class="fine" style="margin:4px 0 0">Сервер входа к этой странице не подключён, поэтому вход имитируется: сайты Яндекса и VK не открываются и пароль не нужен. Настоящий вход включается запуском папки server из архива.</p>
+      <form id="demoForm">
+        <div class="field"><label for="demoName">Как вас называть на площадке</label><input id="demoName" maxlength="24" required autocomplete="nickname"></div>
+        <button class="btn primary small" type="submit">Продолжить</button>
+      </form>
+    </div>
+    <p class="fine" style="margin:0">Мы запрашиваем только имя профиля. Пароль от Яндекса или VK остаётся у них.</p>
+  </div>
+</dialog>
+<dialog id="meDlg" aria-labelledby="meT"></dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n))+'\u00a0₽';
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+const GAMES=[
+ {id:'cs2',name:'Counter-Strike 2',m:'CS',h:28},
+ {id:'dota2',name:'Dota 2',m:'D2',h:2},
+ {id:'genshin',name:'Genshin Impact',m:'GI',h:200},
+ {id:'minecraft',name:'Minecraft',m:'MC',h:120},
+ {id:'roblox',name:'Roblox',m:'RB',h:350},
+ {id:'valorant',name:'Valorant',m:'VL',h:355},
+ {id:'fortnite',name:'Fortnite',m:'FN',h:265},
+ {id:'wow',name:'World of Warcraft',m:'WW',h:40},
+ {id:'brawl',name:'Brawl Stars',m:'BS',h:48},
+ {id:'steam',name:'Steam',m:'ST',h:215}
+];
+const CATS=[
+ {id:'accounts',name:'Аккаунты'},{id:'items',name:'Предметы и скины'},
+ {id:'currency',name:'Валюта'},{id:'boost',name:'Услуги и буст'},{id:'keys',name:'Ключи'}
+];
+const SELLERS=[
+ ['NightFox',2019],['Skinny_Mike',2021],['Loot_Baron',2018],['ТихийДилер',2020],['Vasilisa_GG',2022],
+ ['Granite',2017],['PixelMonk',2023],['Keyhole',2019],['СергейБуст',2020],['Орбита',2021],
+ ['Mr.Ember',2018],['Котлета',2022],['Zhenya_Pro',2019],['Lumen',2023]
+].map((s,i)=>{const r=rng(i*977+13);return{id:i,name:s[0],since:s[1],rating:+(4.3+r()*0.7).toFixed(1),reviews:Math.round(40+r()*1900),online:r()>0.42,deals:Math.round(120+r()*5200),h:Math.round(r()*360)}});
+const ME={id:-1,name:'Вы',since:2026,rating:5.0,reviews:0,online:true,deals:0,h:215};
+const REVIEWS=['Всё передали за пять минут, спасибо.','Продавец ответил сразу, сделка прошла без проблем.','Товар как в описании, рекомендую.','Немного задержал выдачу, но всё честно.','Уже третий раз беру здесь, стабильно хорошо.','Помог разобраться с активацией, отдельное спасибо.','Быстро и вежливо.','Цена ниже, чем у других, и всё работает.'];
+
+/* title, desc, base price, delivery, stock */
+const T={
+ cs2:[['accounts','Аккаунт Prime, 12 уровень, Global Elite','Почта в комплекте, VAC-банов нет, 1900 часов.',2500,'manual',1],
+  ['items','AK-47 | Redline (Field-Tested)','Передача трейдом в Steam, трейд-бана нет.',1800,'manual',3],
+  ['items','AWP | Asiimov (Battle-Scarred)','Передача трейдом. Проверка по ссылке на инвентарь.',3200,'manual',2],
+  ['boost','Калибровка ранга: 10 матчей','Играю на вашем аккаунте, без читов, со стримом по запросу.',1500,'manual',5],
+  ['keys','Ключ Prime Status Upgrade','Автоматическая выдача ключа после оплаты.',1050,'auto',20]],
+ dota2:[['boost','Буст MMR +1000','Играет проверенный игрок 6500+. Срок 2–4 дня.',2200,'manual',4],
+  ['accounts','Аккаунт 4500 MMR, 3000 часов','Калибровка пройдена, поведение 9800+.',5400,'manual',1],
+  ['items','Набор «Бессмертный» для Pudge','Передача через маркет, комиссия на мне.',900,'manual',2],
+  ['boost','Обучение: разбор 3 реплеев','Созвон в Discord, 90 минут.',700,'manual',6]],
+ genshin:[['currency','Кристаллы Сотворения 6480','Пополнение по UID без входа в аккаунт.',7900,'manual',10],
+  ['accounts','Аккаунт AR 60, 5 легендарных героев','Европа, привязка почты меняется.',4500,'manual',1],
+  ['boost','Витая Бездна 36★','Прохождение за ваш аккаунт или помощь в коопе.',800,'manual',8],
+  ['currency','Благословение полой луны','Пополнение по UID в течение часа.',349,'auto',30]],
+ minecraft:[['accounts','Аккаунт Java + Bedrock, история ников','Полный доступ, смена почты и скина.',1100,'auto',6],
+  ['keys','Ключ Minecraft Java Edition','Лицензионный ключ, активация на сайте Mojang.',1590,'auto',12],
+  ['boost','Постройка по чертежу под ключ','Дом, ферма или арена. Присылаю схему Litematica.',2500,'manual',3],
+  ['items','Привилегия VIP на сервере','Выдача команды на вашем нике.',300,'manual',20]],
+ roblox:[['currency','Robux 1000 через геймпасс','Без пароля, оплата через ваш геймпасс.',1300,'manual',15],
+  ['accounts','Аккаунт с лимитированными вещами','Старый аккаунт 2016 года, 12 лимиток.',3000,'manual',1],
+  ['items','Набор Korblox + Headless','Передача через обмен.',2200,'manual',1]],
+ valorant:[['accounts','Аккаунт Immortal, 90 скинов','Регион EU, ники можно менять.',11000,'manual',1],
+  ['boost','Буст Gold → Platinum','Ручной, без программ. Срок до 3 дней.',2600,'manual',4],
+  ['currency','Valorant Points 2050','Пополнение через код, автовыдача.',1700,'auto',25],
+  ['accounts','Смурф, 20 уровень, все агенты','Свежий аккаунт без блокировок.',650,'auto',14]],
+ fortnite:[['currency','В-баксы 2800','Подарок через магазин, нужна дружба 48 часов.',1900,'manual',9],
+  ['accounts','Аккаунт с OG-скинами','Сезон 1–3, все данные ваши.',7500,'manual',1],
+  ['items','Набор «Боевой пропуск» текущего сезона','Активирую на вашем аккаунте.',990,'manual',7]],
+ wow:[['currency','Золото 100k (Eu, Ясеневый лес)','Передача через почту в игре.',1200,'manual',12],
+  ['boost','Прокачка 1–80','Ручная прокачка, 3–5 дней.',3400,'manual',3],
+  ['boost','Рейд героик: полный забег','Лут по правилам группы.',1100,'manual',8]],
+ brawl:[['accounts','Аккаунт 40 000 кубков','Все бойцы открыты, 12 легендарных.',3500,'manual',1],
+  ['currency','Гемы 170','Пополнение через Supercell ID.',1100,'manual',10],
+  ['boost','Кубки: +1000 на выбранном бойце','Без читов, срок 1–2 дня.',900,'manual',6]],
+ steam:[['keys','Ключ случайной игры AAA','Гарантирована игра дороже 2000 ₽ в магазине.',450,'auto',40],
+  ['currency','Пополнение кошелька 1000 ₽','Через подарочный код, автовыдача.',1080,'auto',50],
+  ['accounts','Аккаунт с 60 играми','Без блокировок, смена данных.',2800,'manual',1]]
+};
+let LOTS=[];let nid=1;
+(function(){const r=rng(2026);
+ for(const g of GAMES){for(const t of (T[g.id]||[])){
+  const n=2+Math.floor(r()*3);const used=new Set();
+  for(let k=0;k<n;k++){let s;do{s=Math.floor(r()*SELLERS.length)}while(used.has(s));used.add(s);
+   const price=Math.max(30,Math.round(t[3]*(0.86+r()*0.3)/10)*10);
+   LOTS.push({id:nid++,game:g.id,cat:t[0],title:t[1],desc:t[2],price,seller:s,delivery:t[4],stock:Math.max(1,Math.round(t[5]*(0.5+r())))});
+  }}}
+})();
+
+/* state */
+const S={game:'all',cat:'all',q:'',online:false,auto:false,max:'',sort:'price-asc',limit:24};
+let cart={},orders=[],mine=[];
+const KEY='igrolavka-v1';
+try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');cart=d.cart||{};orders=d.orders||[];mine=d.mine||[];
+  for(const m of mine){m.id=nid++;LOTS.push(m)}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({cart,orders,mine:mine.map(({id,...r})=>r)}))}catch(e){}}
+const seller=id=>id===-1?ME:SELLERS[id];
+const game=id=>GAMES.find(g=>g.id===id);
+const cat=id=>CATS.find(c=>c.id===id);
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},2600)}
+const plural=(n,a)=>{const m=n%100,k=n%10;return a[(m>10&&m<20)?2:k===1?0:(k>1&&k<5)?1:2]};
+
+/* render: games and categories */
+function renderGames(){
+ const all=LOTS.length;
+ let h=`<li><button class="game" data-game="all" aria-pressed="${S.game==='all'}"><span class="mono" style="--h:215">★</span>Все игры<span class="cnt num">${all}</span></button></li>`;
+ for(const g of GAMES){const c=LOTS.filter(l=>l.game===g.id).length;
+  h+=`<li><button class="game" data-game="${g.id}" aria-pressed="${S.game===g.id}"><span class="mono" style="--h:${g.h}">${g.m}</span>${esc(g.name)}<span class="cnt num">${c}</span></button></li>`}
+ $('#games').innerHTML=h;
+}
+function renderCats(){
+ const base=LOTS.filter(l=>S.game==='all'||l.game===S.game);
+ let h=`<button class="chip" data-cat="all" aria-pressed="${S.cat==='all'}">Все категории</button>`;
+ for(const c of CATS){const n=base.filter(l=>l.cat===c.id).length;if(!n&&S.cat!==c.id)continue;
+  h+=`<button class="chip" data-cat="${c.id}" aria-pressed="${S.cat===c.id}">${c.name} <span class="num">${n}</span></button>`}
+ $('#cats').innerHTML=h;
+}
+
+/* render: lots */
+function filtered(){
+ const q=S.q.trim().toLowerCase();
+ let a=LOTS.filter(l=>(S.game==='all'||l.game===S.game)&&(S.cat==='all'||l.cat===S.cat));
+ if(q)a=a.filter(l=>(l.title+' '+l.desc+' '+game(l.game).name+' '+seller(l.seller).name).toLowerCase().includes(q));
+ if(S.online)a=a.filter(l=>seller(l.seller).online);
+ if(S.auto)a=a.filter(l=>l.delivery==='auto');
+ const mx=parseFloat(S.max);if(mx>0)a=a.filter(l=>l.price<=mx);
+ const cmp={ 'price-asc':(x,y)=>x.price-y.price,'price-desc':(x,y)=>y.price-x.price,
+  rating:(x,y)=>seller(y.seller).rating-seller(x.seller).rating||x.price-y.price,'new':(x,y)=>y.id-x.id}[S.sort];
+ return a.sort(cmp);
+}
+function lotHTML(l){
+ const s=seller(l.seller),g=game(l.game);
+ return `<article class="lot">
+  <button class="seller" data-seller="${s.id}" aria-label="Профиль продавца ${esc(s.name)}">
+   <span class="ava" style="--h:${s.h}">${esc(s.name[0].toUpperCase())}<span class="dot${s.online?' on':''}"></span></span>
+   <span style="min-width:0"><b>${esc(s.name)}</b><small><span class="star">★</span> <span class="num">${s.rating.toFixed(1)}</span> · <span class="num">${s.reviews}</span> ${plural(s.reviews,['отзыв','отзыва','отзывов'])}</small></span>
+  </button>
+  <div class="body">
+   <div class="tags"><span class="tag">${esc(g.name)}</span><span class="tag">${cat(l.cat).name}</span><span class="tag ${l.delivery==='auto'?'auto':'hand'}">${l.delivery==='auto'?'Автовыдача':'Вручную'}</span></div>
+   <div class="title">${esc(l.title)}</div>
+   <div class="desc">${esc(l.desc)}</div>
+  </div>
+  <div class="buy">
+   <div class="price num">${fmt(l.price)}<span class="stock num">${l.stock} шт.</span></div>
+   <button class="btn primary small" data-add="${l.id}">${cart[l.id]?'В корзине':'Купить'}</button>
+  </div>
+ </article>`;
+}
+function renderLots(){
+ const a=filtered();
+ $('#h1').textContent=S.game==='all'?'Все игры':game(S.game).name;
+ $('#sub').textContent=a.length+' '+plural(a.length,['лот','лота','лотов']);
+ if(!a.length){$('#lots').innerHTML='<div class="empty"><b>Ничего не нашлось</b>Сбросьте часть фильтров или поищите по другому слову.</div>';$('#more').hidden=true;return}
+ $('#lots').innerHTML=a.slice(0,S.limit).map(lotHTML).join('');
+ $('#more').hidden=a.length<=S.limit;
+}
+function refresh(){renderGames();renderCats();renderLots()}
+
+/* seller profile */
+function openSeller(id){
+ const s=seller(id);const r=rng(s.id*31+7);
+ const mineLots=LOTS.filter(l=>l.seller===s.id);
+ const revs=s.id===-1?[]:Array.from({length:3},(_,i)=>({t:REVIEWS[Math.floor(r()*REVIEWS.length)],d:Math.round(1+r()*40)+' дн. назад',st:r()>.2?5:4}));
+ $('#sellerDlg').innerHTML=`
+  <div class="dlg-h"><h2 id="sellerT">Продавец</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <div class="dlg-b">
+   <div class="prof"><span class="ava" style="--h:${s.h}">${esc(s.name[0].toUpperCase())}<span class="dot${s.online?' on':''}"></span></span>
+    <div><b style="font-size:18px">${esc(s.name)}</b><div class="fine">${s.online?'Сейчас онлайн':'Был недавно'} · на площадке с ${s.since}</div></div></div>
+   <div class="stats">
+    <div><b class="num"><span class="star">★</span> ${s.rating.toFixed(1)}</b><span>рейтинг</span></div>
+    <div><b class="num">${s.deals}</b><span>сделок</span></div>
+    <div><b class="num">${mineLots.length}</b><span>${plural(mineLots.length,['лот','лота','лотов'])} сейчас</span></div>
+   </div>
+   <div class="sec">Лоты продавца</div>
+   ${mineLots.length?mineLots.slice(0,5).map(l=>`<div class="ci"><div><div class="t">${esc(l.title)}</div><div class="s">${esc(game(l.game).name)} · ${cat(l.cat).name}</div></div><div style="text-align:right"><b class="num">${fmt(l.price)}</b><br><button class="btn small primary" data-add="${l.id}" style="margin-top:6px">${cart[l.id]?'В корзине':'Купить'}</button></div></div>`).join(''):'<p class="fine">Лотов пока нет.</p>'}
+   <div class="sec">Отзывы</div>
+   ${revs.length?revs.map(v=>`<div class="rev"><span class="star">${'★'.repeat(v.st)}</span> <small>${v.d}</small><div>${esc(v.t)}</div></div>`).join(''):'<p class="fine">Отзывов пока нет. Они появятся после первых сделок.</p>'}
+  </div>`;
+ $('#sellerDlg').showModal();
+}
+
+/* cart */
+function cartItems(){return Object.keys(cart).map(id=>({l:LOTS.find(x=>x.id==id),q:cart[id]})).filter(x=>x.l)}
+function updateBadge(){const n=cartItems().reduce((a,x)=>a+x.q,0);const b=$('#cartBadge');b.textContent=n;b.hidden=!n;
+ $('#ordCnt').textContent=orders.length?'('+orders.length+')':''}
+function renderCart(){
+ const it=cartItems();
+ if(!it.length){$('#cartPane').innerHTML='<div class="empty" style="margin-top:0"><b>Корзина пуста</b>Нажмите «Купить» у любого лота, и он появится здесь.</div>';return}
+ const total=it.reduce((a,x)=>a+x.l.price*x.q,0);
+ $('#cartPane').innerHTML=it.map(({l,q})=>`<div class="ci">
+   <div><div class="t">${esc(l.title)}</div><div class="s">${esc(game(l.game).name)} · продавец ${esc(seller(l.seller).name)}</div></div>
+   <b class="num">${fmt(l.price*q)}</b>
+   <div class="qty"><button data-dec="${l.id}" aria-label="Меньше">−</button><span class="num">${q}</span><button data-inc="${l.id}" aria-label="Больше">+</button></div>
+   <button class="btn ghost small" data-del="${l.id}" style="justify-self:end">Убрать</button>
+  </div>`).join('')+
+  `<div class="total"><span>Итого</span><span class="num">${fmt(total)}</span></div>
+   <button class="btn primary" data-checkout style="width:100%;justify-content:center">Оформить заказ (демо)</button>
+   <p class="fine">Деньги списываться не будут. В реальной сделке они хранятся у площадки, пока вы не подтвердите получение.</p>`;
+}
+const STAGES=['Оплачен','Товар передан','Сделка завершена'];
+function renderOrders(){
+ updateBadge();
+ if(!orders.length){$('#ordersPane').innerHTML='<div class="empty" style="margin-top:0"><b>Заказов пока нет</b>После оформления заказ появится здесь со статусом.</div>';return}
+ $('#ordersPane').innerHTML=orders.map((o,i)=>`<div class="ci" style="display:block">
+   <div style="display:flex;justify-content:space-between;gap:8px"><b>Заказ №${o.no}</b><b class="num">${fmt(o.total)}</b></div>
+   <div class="s">${esc(o.date)}</div>
+   <div class="step">${STAGES.map((s,k)=>`<span class="${k<=o.status?'done':''}">${s}</span>`).join('')}</div>
+   ${o.items.map(x=>`<div class="s">${x.q} × ${esc(x.title)}</div>`).join('')}
+   ${o.status===0?`<button class="btn small" data-ord="${i}" style="margin-top:10px">Продавец передал товар (имитация)</button>`:''}
+   ${o.status===1?`<button class="btn small primary" data-ord="${i}" style="margin-top:10px">Подтвердить получение</button><p class="fine">После подтверждения деньги уйдут продавцу.</p>`:''}
+  </div>`).join('');
+}
+function setTab(t){
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));
+ $('#cartPane').hidden=t!=='cart';$('#ordersPane').hidden=t!=='orders';
+ $('#cartT').textContent=t==='cart'?'Корзина':'Заказы';
+ if(t==='cart')renderCart();else renderOrders();
+}
+function openCart(t){updateBadge();setTab(t||'cart');if(!$('#cartDlg').open)$('#cartDlg').showModal()}
+function addToCart(id){
+ const l=LOTS.find(x=>x.id===id);if(!l)return;
+ cart[id]=Math.min(l.stock,(cart[id]||0)+(cart[id]?0:1));
+ save();updateBadge();renderLots();toast('Добавлено в корзину');
+ if($('#sellerDlg').open)$('#sellerDlg').querySelectorAll('[data-add="'+id+'"]').forEach(b=>b.textContent='В корзине');
+}
+
+/* sell form */
+function initSell(){
+ $('#sGame').innerHTML=GAMES.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');
+ $('#sCat').innerHTML=CATS.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+}
+$('#sellForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const l={id:nid++,game:$('#sGame').value,cat:$('#sCat').value,title:$('#sTitle').value.trim(),desc:$('#sDesc').value.trim()||'Описание не указано.',
+  price:Math.round(parseFloat($('#sPrice').value)),seller:-1,delivery:document.querySelector('input[name=sDel]:checked').value,stock:Math.max(1,parseInt($('#sStock').value)||1)};
+ if(!l.title||!(l.price>0))return;
+ LOTS.push(l);mine.push(l);save();
+ $('#sellDlg').close();e.target.reset();
+ S.game=l.game;S.cat='all';S.sort='new';$('#fSort').value='new';S.limit=24;refresh();
+ toast('Лот выставлен');
+});
+
+/* events */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,dialog');if(!t)return;
+ if(t.tagName==='DIALOG'){if(e.target===t)t.close();return}
+ if(t.dataset.close!==undefined){t.closest('dialog').close();return}
+ if(t.dataset.game){S.game=t.dataset.game;S.cat='all';S.limit=24;refresh();return}
+ if(t.dataset.cat){S.cat=t.dataset.cat;S.limit=24;refresh();return}
+ if(t.dataset.seller!==undefined){openSeller(parseInt(t.dataset.seller));return}
+ if(t.dataset.add){addToCart(parseInt(t.dataset.add));return}
+ if(t.dataset.act==='home'){S.game='all';S.cat='all';S.q='';$('#q').value='';S.limit=24;refresh();window.scrollTo(0,0);return}
+ if(t.dataset.act==='sell'){if(USER)$('#sellDlg').showModal();else openAuth('Чтобы выставить лот, войдите в аккаунт.',()=>$('#sellDlg').showModal());return}
+ if(t.dataset.act==='auth'){if(USER)openMe();else openAuth();return}
+ if(t.dataset.sso){sso(t.dataset.sso);return}
+ if(t.dataset.logout!==undefined){logout();return}
+ if(t.dataset.act==='cart'){openCart('cart');return}
+ if(t.dataset.tab){setTab(t.dataset.tab);return}
+ if(t.dataset.inc){const l=LOTS.find(x=>x.id==t.dataset.inc);cart[t.dataset.inc]=Math.min(l.stock,cart[t.dataset.inc]+1);save();updateBadge();renderCart();return}
+ if(t.dataset.dec){const k=t.dataset.dec;cart[k]--;if(cart[k]<1)delete cart[k];save();updateBadge();renderCart();renderLots();return}
+ if(t.dataset.del){delete cart[t.dataset.del];save();updateBadge();renderCart();renderLots();return}
+ if(t.dataset.checkout!==undefined){
+  if(!cartItems().length)return;
+  if(!USER){openAuth('Чтобы оформить заказ, войдите в аккаунт.',checkout);return}
+  checkout();return}
+ if(t.dataset.ord!==undefined){const o=orders[parseInt(t.dataset.ord)];if(o&&o.status<2){o.status++;save();renderOrders();if(o.status===2)toast('Сделка завершена, деньги ушли продавцу')}return}
+ if(t.id==='more'){S.limit+=24;renderLots()}
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;S.limit=24;renderLots()});
+$('#fOnline').addEventListener('change',e=>{S.online=e.target.checked;S.limit=24;renderLots()});
+$('#fAuto').addEventListener('change',e=>{S.auto=e.target.checked;S.limit=24;renderLots()});
+$('#fMax').addEventListener('input',e=>{S.max=e.target.value;S.limit=24;renderLots()});
+$('#fSort').addEventListener('change',e=>{S.sort=e.target.value;renderLots()});
+
+/* sign-in: server mode when /api/me answers with JSON, otherwise a demo that never leaves this page */
+let USER=null,SERVER=false,afterAuth=null,demoProv=null;
+const PROV={yandex:'Яндекс',vk:'VK'};
+const UKEY=KEY+'-user';
+try{USER=JSON.parse(localStorage.getItem(UKEY)||'null')}catch(e){}
+function applyUser(){
+ if(USER){ME.name=USER.name;ME.h=[...USER.name].reduce((a,c)=>a+c.charCodeAt(0),0)%360}else{ME.name='Вы';ME.h=215}
+ const b=$('#authBtn');
+ b.innerHTML=USER?`<span class="who"><span class="ava" style="--h:${ME.h}">${esc(USER.name[0].toUpperCase())}</span><span class="n">${esc(USER.name)}</span></span>`:'Войти';
+ b.setAttribute('aria-label',USER?'Профиль '+USER.name:'Войти');
+ renderLots();
+}
+function openAuth(why,cb){
+ afterAuth=cb||null;demoProv=null;$('#demoBox').hidden=true;
+ const w=$('#authWhy');w.hidden=!why;w.textContent=why||'';
+ $('#authDlg').showModal();
+}
+function login(u){
+ USER=u;try{localStorage.setItem(UKEY,JSON.stringify(u))}catch(e){}
+ applyUser();$('#authDlg').close();toast('Вы вошли через '+PROV[u.provider]);
+ const cb=afterAuth;afterAuth=null;if(cb)cb();
+}
+function sso(p){
+ if(SERVER){location.href='/auth/'+p;return}
+ demoProv=p;$('#demoT').textContent='Демо-вход через '+PROV[p];$('#demoBox').hidden=false;$('#demoName').focus();
+}
+async function logout(){
+ if(SERVER){try{await fetch('/auth/logout',{method:'POST',credentials:'same-origin'})}catch(e){}}
+ USER=null;try{localStorage.removeItem(UKEY)}catch(e){}
+ applyUser();$('#meDlg').close();toast('Вы вышли из аккаунта');
+}
+function openMe(){
+ $('#meDlg').innerHTML=`<div class="dlg-h"><h2 id="meT">Профиль</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
+  <div class="dlg-b"><div class="prof"><span class="ava" style="--h:${ME.h}">${esc(USER.name[0].toUpperCase())}</span>
+   <div><b style="font-size:18px">${esc(USER.name)}</b><div class="fine">Вход через ${esc(PROV[USER.provider]||USER.provider)}${USER.demo?' (демо)':''}</div></div></div>
+   <p class="fine">Ваших лотов: <b class="num">${mine.length}</b>. Заказов: <b class="num">${orders.length}</b>.</p>
+   <button class="btn" data-logout>Выйти</button></div>`;
+ $('#meDlg').showModal();
+}
+function checkout(){
+ const it=cartItems();if(!it.length)return;
+ const total=it.reduce((a,x)=>a+x.l.price*x.q,0);
+ orders.unshift({no:1000+orders.length+1,date:new Date().toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),
+  total,status:0,items:it.map(x=>({title:x.l.title,q:x.q}))});
+ cart={};save();updateBadge();renderLots();setTab('orders');toast('Заказ оформлен (демо)');
+}
+$('#demoForm').addEventListener('submit',e=>{
+ e.preventDefault();const n=$('#demoName').value.trim();
+ if(!n||!demoProv)return;
+ login({name:n,provider:demoProv,demo:true});e.target.reset();
+});
+try{const ae=new URLSearchParams(location.search).get('auth_error');
+ if(ae){toast('Не удалось войти. Попробуйте ещё раз.');history.replaceState(null,'',location.pathname)}}catch(e){}
+(async()=>{try{
+ const r=await fetch('/api/me',{credentials:'same-origin',headers:{accept:'application/json'}});
+ if((r.headers.get('content-type')||'').includes('json')&&r.ok){const d=await r.json();SERVER=true;USER=d.user||null;applyUser()}
+}catch(e){}})();
+
+initSell();refresh();updateBadge();applyUser();
+})();
+</script>
