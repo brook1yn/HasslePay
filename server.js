@@ -1,6 +1,6 @@
 'use strict';
 /*
- * ИгроЛавка: сервер входа через Яндекс и VK ID (OAuth 2.0, authorization code).
+ * HasslePay: сервер входа через Яндекс и VK ID (OAuth 2.0, authorization code).
  * Клиентские секреты остаются здесь и в браузер не попадают.
  */
 const fs = require('node:fs');
@@ -235,7 +235,8 @@ app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next
 const page = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
 const html = '<!doctype html>\n<html lang="ru">\n<meta charset="utf-8">\n'
   + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
-  + '<style>html{color-scheme:light}body{margin:0;font-size:14px}</style>\n'
+  + '<link rel="icon" type="image/png" href="/brand/favicon.png">\n<meta name="theme-color" content="#05080f">\n'
+  + '<style>html{color-scheme:dark;background:#05080f}body{margin:0;font-size:14px}</style>\n'
   + page + '\n</html>';
 app.get('/', (req, res) => res.type('html').send(html));
 
@@ -258,6 +259,7 @@ function listIcons() {
   try { for (const f of fs.readdirSync(ICON_DIR)) { const m = /^([a-z0-9]+)\.(png|webp|jpg|svg)$/.exec(f); if (m) out[m[1]] = `/icons/${f}`; } } catch { /* папки нет */ }
   return out;
 }
+app.use('/brand', express.static(path.join(__dirname, 'public', 'brand'), { maxAge: '1d', index: false }));
 app.use('/icons', express.static(ICON_DIR, { maxAge: '1h', index: false }));
 app.use('/avatars', express.static(AVA_DIR, { maxAge: '1d', index: false }));
 
@@ -599,13 +601,13 @@ function resultPage(ok, reasonKey) {
   const [title, text] = ok
     ? ['Платёж принят', 'Деньги зачисляются после подтверждения банка, обычно это занимает до пары минут. Баланс обновится сам.']
     : (FAIL_REASONS[reasonKey] || FAIL_REASONS.error);
-  const color = ok ? '#17804a' : '#c0392b';
+  const color = ok ? '#1fa971' : '#d6453a';
   const icon = ok ? '✓' : '✕';
   return '<!doctype html><html lang="ru"><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-    + `<title>${title}: ИгроЛавка</title>`
-    + '<style>:root{color-scheme:light dark;--bg:#f1f4f8;--s:#fff;--ink:#142030;--mut:#5a6a7d;--line:#dce3ec;--acc:#2457f5}'
-    + '@media(prefers-color-scheme:dark){:root{--bg:#0d131b;--s:#151d28;--ink:#e7edf5;--mut:#93a3b6;--line:#253142;--acc:#7394ff}}'
+    + `<title>${title}: HasslePay</title>`
+    + '<link rel="icon" type="image/png" href="/brand/favicon.png">'
+    + '<style>:root{color-scheme:dark;--bg:#05080f;--s:#0b1322;--ink:#eef4ff;--mut:#8da2c0;--line:#1a2b48;--acc:#1d78f5}'
     + 'body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
     + '.c{max-width:420px;width:100%;background:var(--s);border:1px solid var(--line);border-radius:14px;padding:28px 24px;text-align:center}'
     + `.i{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;background:${color};color:#fff;font-size:32px;font-weight:700}`
@@ -613,7 +615,7 @@ function resultPage(ok, reasonKey) {
     + '.b{font-size:26px;font-weight:700;margin:0 0 16px}'
     + '.btn{display:inline-block;padding:11px 18px;border-radius:8px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;margin:4px}'
     + '.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}</style>'
-    + `<main class="c" role="status"><div class="i" aria-hidden="true">${icon}</div><h1>${title}</h1><p>${text}</p>`
+    + `<main class="c" role="status"><img src="/brand/logo-128.png" alt="HasslePay" width="64" height="64" style="border-radius:50%;margin:0 auto 18px;display:block"><div class="i" aria-hidden="true">${icon}</div><h1>${title}</h1><p>${text}</p>`
     + (ok ? '<div class="b" id="bal" hidden></div>' : '')
     + (ok ? '<a class="btn" href="/">Вернуться на сайт</a>'
           : '<a class="btn" href="/#fin">Попробовать снова</a><a class="btn g" href="/">На главную</a>')
@@ -628,7 +630,7 @@ app.get('/payment/fail', (req, res) => { res.set('Cache-Control', 'no-store').ty
 
 app.listen(Number(PORT), () => {
   const on = Object.entries(providers).filter(([, p]) => p.enabled).map(([, p]) => p.label);
-  console.log(`ИгроЛавка: ${BASE_URL}`);
+  console.log(`HasslePay: ${BASE_URL}`);
   console.log(`Настроен вход: ${on.length ? on.join(', ') : 'ни один провайдер (заполните .env)'}`);
   // Эти адреса должны точно совпадать с теми, что записаны в настройках приложений у провайдеров
   for (const [id, p] of Object.entries(providers)) {

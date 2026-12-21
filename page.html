@@ -1,32 +1,20 @@
-<title>ИгроЛавка</title>
-<meta name="claude:search" content="Торговая площадка для игровых товаров и услуг на русском языке: аккаунты, скины и предметы, внутриигровая валюта, буст и ключи. Можно искать и фильтровать лоты, открывать профили продавцов, класть товары в корзину, оформлять демо-заказ с подтверждением получения и выставлять свой лот. Похожа на биржи игровых товаров вроде FunPay. Есть вход и регистрация через Яндекс, VK и Telegram: здесь это имитация, а с подключённым сервером работает настоящий OAuth. Данные вымышленные, оплата не проводится.">
+<title>HasslePay: игровой маркетплейс</title>
+<meta name="claude:search" content="HasslePay: игровой маркетплейс на русском языке. Аккаунты, скины и предметы, внутриигровая валюта, буст и ключи от продавцов с рейтингом и отзывами. Тёмная страница с неоново-синими акцентами, в каталоге выделены популярные игры, в том числе ROB RUN. Можно искать и фильтровать лоты, открывать профили продавцов, класть товары в корзину, оформлять демо-заказ и выставлять свой лот. Похожа на биржи игровых товаров вроде FunPay. Данные вымышленные, оплата не проводится.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap">
 <style>
-/* Layout: sticky top bar, left rail with games, main column of lot rows. Cool paper ground, cobalt accent, amber for ratings. */
+/* HasslePay: ночной фон как в логотипе, электрический синий акцент, белый текст. Неоновое кольцо логотипа повторяется на активной игре и главной кнопке. */
 :root{
-  --bg:#f1f4f8; --surface:#ffffff; --ink:#142030; --muted:#5a6a7d; --line:#dce3ec;
-  --chip:#e8edf4; --accent:#2457f5; --accent-ink:#ffffff; --good:#17804a; --warn:#a85f00; --star:#d99a00;
-  --shadow:0 1px 2px rgba(20,32,48,.06),0 6px 20px rgba(20,32,48,.06);
+  --bg:#05080f; --surface:#0b1322; --surface-2:#0f192d; --ink:#eef4ff; --muted:#8da2c0; --line:#1a2b48;
+  --chip:#12203a; --accent:#1d78f5; --accent-hi:#5cb0ff; --accent-ink:#ffffff; --good:#3ddc97; --warn:#f0a73a; --star:#ffc23d;
+  --glow:0 0 0 1px rgba(60,150,255,.55),0 0 22px rgba(43,140,255,.30);
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 26px rgba(0,0,0,.40);
   --font-body:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --font-display:"Unbounded","Onest",system-ui,sans-serif;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#0d131b; --surface:#151d28; --ink:#e7edf5; --muted:#93a3b6; --line:#253142;
-    --chip:#1d2735; --accent:#7394ff; --accent-ink:#0a1020; --good:#4cc283; --warn:#e8a63f; --star:#f0b429;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
-    color-scheme:dark;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#0d131b; --surface:#151d28; --ink:#e7edf5; --muted:#93a3b6; --line:#253142;
-  --chip:#1d2735; --accent:#7394ff; --accent-ink:#0a1020; --good:#4cc283; --warn:#e8a63f; --star:#f0b429;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
+  --font-display:"Montserrat","Onest",system-ui,sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+body{background:radial-gradient(900px 380px at 82% -140px,rgba(43,140,255,.18),transparent 70%),var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
   padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -36,18 +24,19 @@ button{cursor:pointer}
 .num{font-variant-numeric:tabular-nums}
 
 /* top bar */
-.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(8,14,26,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
   margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;padding-block:10px}
-.logo{font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px;white-space:nowrap;background:none;border:0;padding:0}
-.logo i{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--accent);color:var(--accent-ink);font-style:normal;font-size:14px}
+.logo{font-family:var(--font-display);font-weight:800;font-size:21px;letter-spacing:-.03em;display:flex;align-items:center;gap:10px;white-space:nowrap;background:none;border:0;padding:0;color:#fff}
+.logo img{width:42px;height:42px;border-radius:50%;display:block}
+.logo em{font-style:normal;color:var(--accent-hi)}
 .search{flex:1;min-width:0;position:relative}
-.search input{width:100%;height:40px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;outline-offset:0}
+.search input{width:100%;height:40px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:0 16px;outline-offset:0}
 .btn{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);padding:0 14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .btn:hover{border-color:var(--muted)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.primary:hover{filter:brightness(1.08)}
+.btn.primary{background:var(--accent);border-color:var(--accent-hi);color:var(--accent-ink);box-shadow:0 0 16px rgba(43,140,255,.35)}
+.btn.primary:hover{filter:brightness(1.12)}
 .btn.small{height:34px;padding:0 12px;font-size:14px}
 .btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
 .badge{min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-size:12px;display:inline-grid;place-items:center;padding:0 6px}
@@ -60,21 +49,21 @@ button{cursor:pointer}
 /* page grid */
 .page{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;margin-top:18px;align-items:start}
 .rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px)}
-.rail h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 8px;font-weight:600}
+.rail h2{font-size:14px;color:var(--muted);margin:0 0 8px 8px;font-weight:600}
 .games{display:flex;flex-direction:column;gap:2px;list-style:none;margin:0;padding:0}
 .game{width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;border:0;background:transparent;text-align:left}
 .game:hover{background:var(--chip)}
-.game[aria-pressed="true"]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line),var(--shadow);font-weight:600}
-.mono{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;font-size:11px;font-weight:700;color:#fff;background:hsl(var(--h) 55% 42%);letter-spacing:.02em}
+.game[aria-pressed="true"]{background:var(--surface);box-shadow:var(--glow);font-weight:600}
+.mono{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;font-size:12px;font-weight:700;color:#fff;background:hsl(var(--h) 55% 42%);letter-spacing:.02em}
 .game .cnt{margin-left:auto;color:var(--muted);font-size:13px}
 
 /* toolbar */
 .head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.head h1{font-family:var(--font-display);font-size:22px;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:700}
+.head h1{font-family:var(--font-display);font-size:24px;letter-spacing:-.025em;margin:0;text-wrap:balance;font-weight:800}
 .head .sub{color:var(--muted);font-size:14px}
 .cats{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;height:34px;padding:0 14px;font-size:14px;font-weight:500}
-.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent-hi);color:#fff}
 .tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .tools label{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted)}
 .tools input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
@@ -85,7 +74,7 @@ button{cursor:pointer}
 /* lot rows */
 .lots{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .lot{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.lot:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.lot:hover{border-color:color-mix(in srgb,var(--accent-hi) 55%,var(--line));box-shadow:0 0 18px rgba(43,140,255,.12)}
 .seller{display:flex;align-items:center;gap:10px;min-width:0;background:none;border:0;padding:0;text-align:left}
 .ava{position:relative;flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:hsl(var(--h) 45% 40%)}
 .ava .dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--muted);border:2px solid var(--surface)}
@@ -102,7 +91,7 @@ button{cursor:pointer}
 .title{font-weight:600;overflow-wrap:anywhere}
 .desc{color:var(--muted);font-size:14px;margin-top:2px;overflow-wrap:anywhere}
 .buy{display:flex;align-items:center;gap:12px;justify-content:flex-end}
-.price{font-weight:700;font-size:18px;white-space:nowrap}
+.price{font-weight:800;font-size:18px;white-space:nowrap;font-family:var(--font-display)}
 .stock{display:block;font-weight:400;font-size:12px;color:var(--muted);text-align:right}
 .more{margin:14px auto 0;display:flex}
 .empty{padding:40px 16px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px;margin-top:12px}
@@ -110,9 +99,9 @@ button{cursor:pointer}
 
 /* dialogs */
 dialog{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:0;width:calc(100% - 32px);max-width:560px;box-shadow:var(--shadow)}
-dialog::backdrop{background:rgba(8,12,18,.55)}
+dialog::backdrop{background:rgba(2,5,10,.72)}
 .dlg-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
-.dlg-h h2{margin:0;font-size:18px;font-family:var(--font-display);letter-spacing:-.02em}
+.dlg-h h2{margin:0;font-size:18px;font-family:var(--font-display);font-weight:800;letter-spacing:-.02em}
 .dlg-h .x{margin-left:auto;width:34px;height:34px;border-radius:8px;border:0;background:var(--chip);font-size:18px;line-height:1}
 .dlg-b{padding:16px 18px 18px;max-height:min(70vh,640px);overflow:auto}
 dialog.drawer{margin:0 0 0 auto;height:100dvh;max-height:none;max-width:440px;width:100%;border-radius:0;border-width:0 0 0 1px;
@@ -137,7 +126,7 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
 .stats span{font-size:12px;color:var(--muted)}
 .rev{border-top:1px solid var(--line);padding:10px 0}
 .rev small{color:var(--muted)}
-.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 4px;font-weight:600}
+.sec{font-size:14px;color:var(--muted);margin:16px 0 4px;font-weight:600}
 
 .ci{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .ci .t{font-weight:600;overflow-wrap:anywhere}
@@ -180,7 +169,7 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
   .bar-in{flex-wrap:wrap;gap:10px}
   .logo{order:1}
   .search{order:3;flex-basis:100%}
-  .bar-in .sp{order:2;margin-left:auto;display:flex;gap:8px}
+  .bar-in .sp{order:2;margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   .lot{grid-template-columns:minmax(0,1fr)}
   .buy{justify-content:space-between}
   .row2{grid-template-columns:1fr}
@@ -189,34 +178,55 @@ fieldset.field{border:0;padding:0;margin:0 0 12px}
 
 /* avatars, game icons, seller page, finance */
 .ava img,.mono img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
-.mono.has{background:var(--chip)}
+.mono.has{background:none}
+.hit{font-size:11px;font-weight:700;line-height:1;padding:3px 6px;border-radius:999px;background:var(--accent);color:#fff;margin-left:6px}
+.game .cnt{flex:none}
 .msg{padding:8px 10px;border-radius:10px;background:var(--bg);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.adm{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .msg small{display:block;color:var(--muted)}
 a.btn{text-decoration:none;color:inherit}
+[hidden]{display:none!important}
 .hero{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:12px}
-.hero .ban{height:96px;background:linear-gradient(120deg,hsl(var(--h) 55% 38%),hsl(calc(var(--h) + 50) 60% 50%))}
+.hero .ban{height:96px;background:linear-gradient(120deg,hsl(var(--h) 55% 30%),hsl(calc(var(--h) + 50) 60% 42%))}
 .hero .in{padding:0 20px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:-34px}
 .hero .ava{width:92px;height:92px;font-size:36px;border:4px solid var(--surface)}
 .hero .ava .dot{width:16px;height:16px}
-.hero h1{margin:0;font-family:var(--font-display);font-size:22px;letter-spacing:-.02em}
+.hero h1{margin:0;font-family:var(--font-display);font-weight:800;font-size:22px;letter-spacing:-.02em}
 .hero .about{margin:12px 20px 0;overflow-wrap:anywhere}
 .hero .stats{grid-template-columns:repeat(4,1fr);margin:14px 20px 18px}
 .dist{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:13px;margin:10px 0}
 .dist i{display:block;height:8px;border-radius:4px;background:var(--chip);overflow:hidden}
 .dist i b{display:block;height:100%;background:var(--star)}
 .balbox{background:var(--bg);border-radius:10px;padding:14px;margin-bottom:12px}
-.balbox b{display:block;font-size:28px;font-family:var(--font-display)}
+.balbox b{display:block;font-size:28px;font-family:var(--font-display);font-weight:800}
 .presets{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
 .tx{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .tx .plus{color:var(--good)}
 @media (max-width:560px){.hero .stats{grid-template-columns:repeat(2,1fr)}}
+
+/* главная: приветственный блок и популярные игры */
+.promo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:26px 28px;margin:0 0 18px;border-radius:16px;
+  background:radial-gradient(520px 260px at 92% 50%,rgba(43,140,255,.30),transparent 70%),var(--surface);border:1px solid var(--line)}
+.promo h2{font-family:var(--font-display);font-weight:800;font-size:clamp(24px,3.4vw,36px);letter-spacing:-.03em;line-height:1.1;margin:0 0 10px;text-wrap:balance}
+.promo p{margin:0 0 18px;color:var(--muted);max-width:46ch}
+.promo .acts{display:flex;gap:10px;flex-wrap:wrap}
+.promo .big{width:168px;height:168px;border-radius:50%;box-shadow:0 0 0 1px rgba(60,150,255,.5),0 0 46px rgba(43,140,255,.45)}
+.pop h2{font-family:var(--font-display);font-weight:800;font-size:18px;letter-spacing:-.02em;margin:0 0 10px}
+.popgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 22px;padding:0;list-style:none}
+.pcard{position:relative;width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;padding:12px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.pcard:hover{border-color:var(--accent-hi)}
+.pcard .mono{width:64px;height:64px;border-radius:16px;font-size:20px}
+.pcard b{display:block;font-weight:700;line-height:1.2}
+.pcard small{color:var(--muted)}
+.pcard.top{border-color:var(--accent-hi);box-shadow:var(--glow);background:linear-gradient(160deg,rgba(43,140,255,.18),var(--surface) 70%)}
+.pcard .hit{position:absolute;top:10px;right:10px;margin:0}
+@media (max-width:560px){.promo{grid-template-columns:1fr;padding:20px}.promo .big{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
 <header class="bar">
   <div class="bar-in">
-    <button class="logo" data-act="home" aria-label="ИгроЛавка, на главную"><i>Л</i>ИгроЛавка</button>
+    <button class="logo" data-act="home" aria-label="HasslePay, на главную"><img src="/brand/logo-128.png" alt="" width="42" height="42"><span>Hassle<em>Pay</em></span></button>
     <div class="search"><input id="q" type="search" placeholder="Поиск: игра, предмет, аккаунт, услуга" aria-label="Поиск по лотам"></div>
     <div class="sp" style="display:flex;gap:8px">
       <button class="btn" id="authBtn" data-act="auth">Войти</button>
@@ -239,6 +249,7 @@ a.btn{text-decoration:none;color:inherit}
     </nav>
 
     <section aria-live="polite">
+      <div id="promo"></div>
       <div class="head"><h1 id="h1">Все игры</h1><span class="sub num" id="sub"></span></div>
       <div class="cats" id="cats" role="group" aria-label="Категория"></div>
       <div class="tools">
@@ -301,7 +312,7 @@ a.btn{text-decoration:none;color:inherit}
   <div class="dlg-h"><h2 id="authT">Вход и регистрация</h2><button class="x" data-close aria-label="Закрыть">×</button></div>
   <div class="dlg-b">
     <p class="why" id="authWhy" hidden></p>
-    <p style="margin:0">Пароль придумывать не нужно. Аккаунт на ИгроЛавке создаётся при первом входе через Яндекс, VK или Telegram.</p>
+    <p style="margin:0">Пароль придумывать не нужно. Аккаунт на HasslePay создаётся при первом входе через Яндекс, VK или Telegram.</p>
     <div class="sso">
       <button class="btn" data-sso="yandex"><span class="pm ya" aria-hidden="true">Я</span>Войти через Яндекс</button>
       <button class="btn" data-sso="vk"><span class="pm vk" aria-hidden="true">VK</span>Войти через VK</button>
@@ -356,7 +367,8 @@ const GAMES=[
  {id:'fortnite',name:'Fortnite',m:'FN',h:265},
  {id:'wow',name:'World of Warcraft',m:'WW',h:40},
  {id:'brawl',name:'Brawl Stars',m:'BS',h:48},
- {id:'steam',name:'Steam',m:'ST',h:215}
+ {id:'steam',name:'Steam',m:'ST',h:215},
+ {id:'robrun',name:'ROB RUN',m:'RR',h:205,pop:true}
 ];
 const CATS=[
  {id:'accounts',name:'Аккаунты'},{id:'items',name:'Предметы и скины'},
@@ -407,6 +419,14 @@ const T={
  brawl:[['accounts','Аккаунт 40 000 кубков','Все бойцы открыты, 12 легендарных.',3500,'manual',1],
   ['currency','Гемы 170','Пополнение через Supercell ID.',1100,'manual',10],
   ['boost','Кубки: +1000 на выбранном бойце','Без читов, срок 1–2 дня.',900,'manual',6]],
+ robrun:[['accounts','Аккаунт 30 уровня, все роботы открыты','Почта в комплекте, привязки меняются, блокировок нет.',1900,'manual',2],
+  ['currency','Монеты 100 000','Передача в игре в течение 15 минут.',650,'manual',20],
+  ['currency','Кристаллы 2 500','Код пополнения приходит сразу после оплаты.',890,'auto',40],
+  ['items','Редкий скин робота «Неон»','Передача через обмен в игре.',1200,'manual',5],
+  ['items','Набор ускорителей ×50','Выдаётся автоматически после оплаты.',300,'auto',60],
+  ['boost','Прокачка до 100 уровня','Ручная, без читов и программ, срок 1–2 дня.',1400,'manual',6],
+  ['boost','Помощь с рекордом дистанции','Играю вместе с вами, созвон в Discord.',700,'manual',8],
+  ['keys','Стартовый набор: ключ активации','Ключ приходит автоматически.',450,'auto',30]],
  steam:[['keys','Ключ случайной игры AAA','Гарантирована игра дороже 2000 ₽ в магазине.',450,'auto',40],
   ['currency','Пополнение кошелька 1000 ₽','Через подарочный код, автовыдача.',1080,'auto',50],
   ['accounts','Аккаунт с 60 играми','Без блокировок, смена данных.',2800,'manual',1]]
@@ -414,7 +434,7 @@ const T={
 let LOTS=[];let nid=1;
 (function(){const r=rng(2026);
  for(const g of GAMES){for(const t of (T[g.id]||[])){
-  const n=2+Math.floor(r()*3);const used=new Set();
+  const n=(g.pop?4:2)+Math.floor(r()*3);const used=new Set();
   for(let k=0;k<n;k++){let s;do{s=Math.floor(r()*SELLERS.length)}while(used.has(s));used.add(s);
    const price=Math.max(30,Math.round(t[3]*(0.86+r()*0.3)/10)*10);
    LOTS.push({id:nid++,game:g.id,cat:t[0],title:t[1],desc:t[2],price,seller:s,delivery:t[4],stock:Math.max(1,Math.round(t[5]*(0.5+r())))});
@@ -466,12 +486,22 @@ function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTim
 const plural=(n,a)=>{const m=n%100,k=n%10;return a[(m>10&&m<20)?2:k===1?0:(k>1&&k<5)?1:2]};
 
 /* render: games and categories */
+const gamesSorted=()=>GAMES.slice().sort((a,b)=>(b.pop?1:0)-(a.pop?1:0));
 function renderGames(){
  const all=LOTS.length;
  let h=`<li><button class="game" data-game="all" aria-pressed="${S.game==='all'}"><span class="mono" style="--h:215">★</span>Все игры<span class="cnt num">${all}</span></button></li>`;
- for(const g of GAMES){const c=LOTS.filter(l=>l.game===g.id).length;
-  h+=`<li><button class="game" data-game="${g.id}" aria-pressed="${S.game===g.id}">${monoHTML(g)}${esc(g.name)}<span class="cnt num">${c}</span></button></li>`}
+ for(const g of gamesSorted()){const c=LOTS.filter(l=>l.game===g.id).length;
+  h+=`<li><button class="game" data-game="${g.id}" aria-pressed="${S.game===g.id}">${monoHTML(g)}${esc(g.name)}${g.pop?'<span class="hit">Хит</span>':''}<span class="cnt num">${c}</span></button></li>`}
  $('#games').innerHTML=h;
+}
+function renderPromo(){
+ const el=$('#promo');
+ if(S.game!=='all'||S.q.trim()||S.cat!=='all'){el.innerHTML='';return}
+ const cnt=id=>LOTS.filter(l=>l.game===id).length;
+ const top=GAMES.slice().sort((a,b)=>(b.pop?1:0)-(a.pop?1:0)||cnt(b.id)-cnt(a.id)).slice(0,5);
+ const cards=top.map(g=>{const c=cnt(g.id);return `<li><button class="pcard${g.pop?' top':''}" data-game="${g.id}">${g.pop?'<span class="hit">Хит</span>':''}${monoHTML(g)}<span><b>${esc(g.name)}</b><small class="num">${c} ${plural(c,['лот','лота','лотов'])}</small></span></button></li>`}).join('');
+ el.innerHTML=`<div class="promo"><div><h2>Игровой маркетплейс</h2><p>Аккаунты, валюта, скины и буст от продавцов с рейтингом и отзывами. Выбирайте игру слева или начните с популярных.</p><div class="acts"><button class="btn primary" data-game="robrun">Смотреть ROB RUN</button><button class="btn" data-act="sell">Продать</button></div></div><img class="big" src="/brand/logo-512.png" alt="HasslePay" width="168" height="168"></div>
+ <section class="pop" aria-labelledby="popT"><h2 id="popT">Популярное</h2><ul class="popgrid">${cards}</ul></section>`;
 }
 function renderCats(){
  const base=LOTS.filter(l=>S.game==='all'||l.game===S.game);
@@ -512,6 +542,7 @@ function lotHTML(l){
  </article>`;
 }
 function renderLots(){
+ renderPromo();
  const a=filtered();
  $('#h1').textContent=S.game==='all'?'Все игры':game(S.game).name;
  $('#sub').textContent=a.length+' '+plural(a.length,['лот','лота','лотов']);

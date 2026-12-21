@@ -10,6 +10,7 @@ const CANDIDATES = {
   const dir = path.join(__dirname, 'public', 'icons');
   fs.mkdirSync(dir, { recursive: true });
   for (const [id, slugs] of Object.entries(CANDIDATES)) {
+    if (fs.readdirSync(dir).some(f => f.startsWith(id + '.'))) { console.log('есть    ', id); continue; } // готовые аватарки HasslePay не затираем
     let done = false;
     for (const slug of slugs) {
       try {

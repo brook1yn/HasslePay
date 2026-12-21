@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Админка: ИгроЛавка</title>
+<title>Админка: HasslePay</title>
+<link rel="icon" type="image/png" href="/brand/favicon.png">
 <style>
-:root{color-scheme:light dark;--bg:#f1f4f8;--s:#fff;--ink:#142030;--mut:#5a6a7d;--line:#dce3ec;--acc:#2457f5;--good:#17804a;--bad:#c0392b}
-@media(prefers-color-scheme:dark){:root{--bg:#0d131b;--s:#151d28;--ink:#e7edf5;--mut:#93a3b6;--line:#253142;--acc:#7394ff;--good:#4cc283;--bad:#ee7b6e}}
+:root{color-scheme:dark;--bg:#05080f;--s:#0b1322;--ink:#eef4ff;--mut:#8da2c0;--line:#1a2b48;--acc:#1d78f5;--good:#3ddc97;--bad:#ff7b6e}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{background:var(--s);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 header b{margin-right:12px}header a{margin-left:auto;color:var(--mut)}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--s);border-radius:8px;padding:7px 12px}
-button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
 main{max-width:1100px;margin:16px auto;padding:0 16px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .card{background:var(--s);border:1px solid var(--line);border-radius:10px;padding:12px}.card b{display:block;font-size:22px}.card span{color:var(--mut)}
@@ -21,7 +21,7 @@ small,.mut{color:var(--mut)}.pane{background:var(--s);border:1px solid var(--lin
 textarea{width:100%;min-height:80px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
 .err{color:var(--bad)}.ok{color:var(--good)}.bad{color:var(--bad)}
 </style>
-<header><b>ИгроЛавка · Админка</b>
+<header><img src="/brand/logo-128.png" alt="" width="30" height="30" style="border-radius:50%"><b>HasslePay · Админка</b>
  <button data-t="over">Обзор</button><button data-t="tk">Обращения</button><button data-t="us">Пользователи</button><button data-t="pay">Платежи</button>
  <a href="/">На сайт</a></header>
 <main id="m">Загрузка…</main>
