@@ -577,6 +577,10 @@ app.get('/api/admin/payments', needUser, needAdmin, (req, res) => {
 // Файлы shop-verification-XXXX.txt из папки public/verify отдаются из корня сайта: https://ваш-домен/shop-verification-XXXX.txt
 const VERIFY_DIR = path.join(__dirname, 'public', 'verify');
 app.get(/^\/(shop-verification-[A-Za-z0-9]+\.txt)$/, (req, res) => {
+  // Содержимое можно не класть в файл, а задать переменной окружения VERIFY_TOKENS (через запятую), например shop-verification-oE2nKlYy7B
+  const token = req.params[0].replace(/\.txt$/, '');
+  const fromEnv = (process.env.VERIFY_TOKENS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (fromEnv.includes(token)) return res.type('text/plain').send(token);
   fs.readFile(path.join(VERIFY_DIR, req.params[0]), 'utf8', (err, text) => {
     if (err) return res.status(404).type('text').send('Not found');
     res.type('text/plain').send(text);
