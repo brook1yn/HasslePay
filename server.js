@@ -11,7 +11,7 @@ const cookieSession = require('cookie-session');
 
 const {
   PORT = '3000',
-  BASE_URL = `http://localhost:${process.env.PORT || 3000}`,
+  BASE_URL: RAW_BASE_URL,
   SESSION_SECRET,
   YANDEX_CLIENT_ID,
   YANDEX_CLIENT_SECRET,
@@ -27,6 +27,13 @@ const {
 
 if (!SESSION_SECRET || SESSION_SECRET.length < 16) {
   console.error('Задайте SESSION_SECRET (не короче 16 символов) в файле .env');
+  process.exit(1);
+}
+
+// Адрес сайта: с https://, без слэша в конце. Из него строятся адреса возврата для провайдеров.
+const BASE_URL = (RAW_BASE_URL || `http://localhost:${PORT}`).trim().replace(/\/+$/, '');
+if (!/^https?:\/\/[^/\s]+$/.test(BASE_URL)) {
+  console.error(`BASE_URL должен быть адресом сайта вида https://имя.onrender.com (сейчас: «${BASE_URL}»)`);
   process.exit(1);
 }
 
@@ -308,4 +315,8 @@ app.listen(Number(PORT), () => {
   const on = Object.entries(providers).filter(([, p]) => p.enabled).map(([, p]) => p.label);
   console.log(`ИгроЛавка: ${BASE_URL}`);
   console.log(`Настроен вход: ${on.length ? on.join(', ') : 'ни один провайдер (заполните .env)'}`);
+  // Эти адреса должны точно совпадать с теми, что записаны в настройках приложений у провайдеров
+  for (const [id, p] of Object.entries(providers)) {
+    if (p.enabled) console.log(`  ${p.label}: адрес возврата ${BASE_URL}/auth/${id}/callback`);
+  }
 });
