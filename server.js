@@ -233,10 +233,10 @@ app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next
 
 // Страница площадки: тот же файл, что в артефакте, обёрнутый в документ
 const page = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8');
-const html = '<!doctype html>\n<html lang="ru">\n<meta charset="utf-8">\n'
+const html = '<!doctype html>\n<html lang="ru">\n<head>\n<meta charset="utf-8">\n<meta name="1plat" content="3296">\n'
   + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
   + '<link rel="icon" type="image/png" href="/brand/favicon.png">\n<meta name="theme-color" content="#05080f">\n'
-  + '<style>html{color-scheme:dark;background:#05080f}body{margin:0;font-size:14px}</style>\n'
+  + '<style>html{color-scheme:dark;background:#05080f}body{margin:0;font-size:14px}</style>\n</head>\n'
   + page + '\n</html>';
 app.get('/', (req, res) => res.type('html').send(html));
 
